@@ -199,7 +199,7 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`, warm-up outside the recording
 - [x] **M3** · Statistical comparison: exact Mann–Whitney U (ties included), Benjamini–Hochberg, thresholds, severities
 - [x] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
-- [ ] **M5** · Attribution to changed methods (git diff + JavaParser)
+- [x] **M5** · Attribution to changed methods (git diff + JavaParser): direct, via a changed caller, or unrelated
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
 - [ ] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
 - [ ] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
@@ -218,9 +218,11 @@ Requires JDK 21 or newer; the Maven wrapper is included.
 FLIGHTCHECK_LABEL=base FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on main, runs 1..5
 FLIGHTCHECK_LABEL=head FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on your branch, runs 1..5
 
+git diff main...my-branch > pr.diff
 java -jar flightcheck.jar compare \
   --base target/flightcheck/base --head target/flightcheck/head \
-  --app-packages com.acme --base-label main --head-label my-branch
+  --app-packages com.acme --git-diff pr.diff \
+  --base-label main --head-label my-branch
 
 # Inspect one recording:
 java -jar flightcheck.jar snapshot target/flightcheck/head/MyScenario.step/run-1.jfr --app-packages com.acme
