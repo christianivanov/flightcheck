@@ -12,4 +12,17 @@
 
     <artifactId>flightcheck-attrib</artifactId>
     <description>Attributes findings to the methods changed in the git diff.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-diff</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Finds method line ranges in Java sources; no transitive dependencies. -->
+        <dependency>
+            <groupId>com.github.javaparser</groupId>
+            <artifactId>javaparser-core</artifactId>
+        </dependency>
+    </dependencies>
 </project>
