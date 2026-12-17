@@ -1,5 +1,8 @@
 package io.github.christianivanov.flightcheck.cli;
 
+import io.github.christianivanov.flightcheck.attrib.Attribution;
+import io.github.christianivanov.flightcheck.attrib.Attributor;
+import io.github.christianivanov.flightcheck.attrib.UnifiedDiff;
 import io.github.christianivanov.flightcheck.core.AppPackages;
 import io.github.christianivanov.flightcheck.core.MetricSnapshot;
 import io.github.christianivanov.flightcheck.core.SnapshotReader;
@@ -64,6 +67,18 @@ final class CompareCommand implements Callable<Integer> {
             description = "Comma-separated packages of your application, e.g. com.acme. Default: any class outside the JDK.")
     String appPackages = "";
 
+    @Option(names = "--git-diff", paramLabel = "<file>",
+            description = "The pull request's diff (git diff base...head), to relate findings to changed methods.")
+    Path gitDiff;
+
+    @Option(names = "--repo", paramLabel = "<dir>", defaultValue = ".",
+            description = "Root of the head checkout; paths in the diff are relative to it (default: current directory).")
+    Path repo;
+
+    @Option(names = "--source-roots", split = ",", paramLabel = "<dirs>",
+            description = "Java source roots relative to --repo. Default: every src/main/java under it.")
+    List<Path> sourceRoots = new ArrayList<>();
+
     @Option(names = "--format", split = ",", paramLabel = "<format>", defaultValue = "markdown",
             description = "markdown, json, or both: markdown,json (default: ${DEFAULT-VALUE}).")
     List<OutputFormat> formats = new ArrayList<>();
@@ -105,6 +120,7 @@ final class CompareCommand implements Callable<Integer> {
         }
 
         var comparison = new ComparisonEngine(DiffConfig.defaults().withAlpha(alpha)).compare(baseRuns, headRuns);
+        Map<String, Attribution> attributions = gitDiff == null ? Map.of() : attribute(comparison);
         var all = new ArrayList<MetricSnapshot>();
         baseRuns.values().forEach(all::addAll);
         headRuns.values().forEach(all::addAll);
@@ -116,24 +132,34 @@ final class CompareCommand implements Callable<Integer> {
             Files.createDirectories(outputDir);
             var written = new ArrayList<String>();
             if (requested.contains(OutputFormat.markdown)) {
-                written.add(write(outputDir.resolve(MARKDOWN_FILE), MarkdownReport.render(comparison, context)));
+                written.add(write(outputDir.resolve(MARKDOWN_FILE), MarkdownReport.render(comparison, attributions, context)));
             }
             if (requested.contains(OutputFormat.json)) {
-                written.add(write(outputDir.resolve(JSON_FILE), JsonReport.render(comparison, context)));
+                written.add(write(outputDir.resolve(JSON_FILE), JsonReport.render(comparison, attributions, context)));
             }
             var verdict = Verdict.of(comparison);
             out.printf("%s %s: %d findings in %d scenarios. Report: %s%n", verdict.emoji(), verdict.description(),
                     comparison.findings().size(), comparison.scenarios().size(), String.join(", ", written));
         } else {
             if (requested.contains(OutputFormat.markdown)) {
-                out.print(MarkdownReport.render(comparison, context));
+                out.print(MarkdownReport.render(comparison, attributions, context));
             }
             if (requested.contains(OutputFormat.json)) {
-                out.print(JsonReport.render(comparison, context));
+                out.print(JsonReport.render(comparison, attributions, context));
             }
         }
         out.flush();
         return ExitCode.of(comparison, failOn.severity());
+    }
+
+    private Map<String, Attribution> attribute(io.github.christianivanov.flightcheck.diff.Comparison comparison)
+            throws java.io.IOException {
+        if (!Files.isRegularFile(gitDiff)) {
+            throw new ParameterException(spec.commandLine(), "No such diff file: " + gitDiff);
+        }
+        var roots = sourceRoots.isEmpty() ? SourceRoots.discover(repo) : sourceRoots;
+        var diff = UnifiedDiff.parse(Files.readString(gitDiff, StandardCharsets.UTF_8));
+        return new Attributor(repo, roots, diff).attribute(comparison);
     }
 
     private static String write(Path file, String content) throws java.io.IOException {

@@ -39,6 +39,47 @@ class CompareCommandTest {
     }
 
     @Test
+    void relatesTheRegressionToTheMethodThePullRequestChanged() throws Exception {
+        record("base", 4, () -> Checkout.validateWithCheck("ABC"));
+        record("head", 4, () -> Checkout.validateWithExceptions("ABC"));
+        // A checkout whose diff touches validateWithExceptions.
+        Path repo = tmp.resolve("repo");
+        Path source = repo.resolve("app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java");
+        Files.createDirectories(source.getParent());
+        Files.copy(Path.of("src/test/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java"), source);
+        int line = lineOf(source, "public static void validateWithExceptions");
+        Path diff = tmp.resolve("pr.diff");
+        Files.writeString(diff, """
+                diff --git a/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java b/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
+                --- a/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
+                +++ b/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
+                @@ -%d,1 +%d,2 @@
+                 %s
+                +        for (int i = 0; i < 3; i++) {
+                """.formatted(line, line, Files.readAllLines(source).get(line - 1)));
+
+        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
+                "--head", tmp.resolve("head").toString(), "--app-packages", APP,
+                "--git-diff", diff.toString(), "--repo", repo.toString());
+
+        assertThat(result.exitCode()).isEqualTo(ExitCode.REGRESSION);
+        assertThat(result.out())
+                .contains("| Confidence | Attribution |")
+                .contains("| high | changed here |")
+                .contains("```diff");
+    }
+
+    private static int lineOf(Path file, String text) throws java.io.IOException {
+        var lines = Files.readAllLines(file);
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains(text)) {
+                return i + 1;
+            }
+        }
+        throw new AssertionError(text + " not in " + file);
+    }
+
+    @Test
     void identicalCodeOnBothSidesPasses() throws Exception {
         record("base", 4, () -> Checkout.validateWithCheck("ABC"));
         record("head", 4, () -> Checkout.validateWithCheck("ABC"));
