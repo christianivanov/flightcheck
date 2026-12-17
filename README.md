@@ -25,7 +25,7 @@ pull request, compares both sides with real statistics, traces each regression t
 </p>
 
 > [!NOTE]
-> **Early development.** Recording and measurement work today (see the [roadmap](#roadmap)).
+> **Early development.** Scenarios, recording and measurement work today (see the [roadmap](#roadmap)).
 > The PR comment further down shows the output this project is building towards.
 
 ## Why
@@ -93,9 +93,58 @@ class UpcomingFixturesScenario {
 }
 ```
 
-Scenarios carry the JUnit tag `flightcheck`, so they stay out of your regular `mvn test` and run
-only when flightcheck asks for them. Outside JUnit (a load script, a `main` method), mark the
-iterations yourself:
+The step runs `warmup` times unrecorded, then `iterations` times inside a JFR recording, as one
+JUnit test: JUnit's own per-test machinery stays out of the measurement. Add `threads = 8` for a
+concurrent scenario, or `virtualThreads = true`.
+
+<details>
+<summary><b>Maven setup</b>: keep scenarios out of <code>mvn test</code>, run them with <code>-Pflightcheck</code></summary>
+
+```xml
+<dependency>
+  <groupId>io.github.christianivanov.flightcheck</groupId>
+  <artifactId>flightcheck-junit</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <scope>test</scope>
+</dependency>
+```
+
+```xml
+<plugin>
+  <artifactId>maven-surefire-plugin</artifactId>
+  <configuration>
+    <excludedGroups>flightcheck</excludedGroups>
+  </configuration>
+</plugin>
+```
+
+```xml
+<profile>
+  <id>flightcheck</id>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <groups>flightcheck</groups>
+          <excludedGroups combine.self="override"/>
+          <includes>
+            <include>**/*Scenario.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</profile>
+```
+
+Works with JUnit Jupiter 5.x and 6.x; your project's version is used. Recordings land in
+`target/flightcheck/<side>/<Class.step>/run-<n>.jfr`; `flightcheck run` sets the side and run
+number, or set them yourself with `FLIGHTCHECK_LABEL=base` and `FLIGHTCHECK_RUN=1`.
+
+</details>
+
+Outside JUnit (a load script, a `main` method), mark the iterations yourself:
 
 ```java
 try (var it = Flightcheck.iteration("upcoming-fixtures")) {
@@ -142,7 +191,7 @@ CI builds and tests on Temurin 21 and 25.
 
 - [x] **M0** · Multi-module Maven build, CI on JDK 21 and 25
 - [x] **M1** · Iteration marker event, tuned JFR settings, JFR → per-iteration metrics, `flightcheck snapshot`
-- [ ] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`
+- [x] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`, warm-up outside the recording
 - [ ] **M3** · Statistical comparison, thresholds and severities
 - [ ] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
 - [ ] **M5** · Attribution to changed methods (git diff + JavaParser)
