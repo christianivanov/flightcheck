@@ -192,7 +192,7 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M0** · Multi-module Maven build, CI on JDK 21 and 25
 - [x] **M1** · Iteration marker event, tuned JFR settings, JFR → per-iteration metrics, `flightcheck snapshot`
 - [x] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`, warm-up outside the recording
-- [ ] **M3** · Statistical comparison, thresholds and severities
+- [x] **M3** · Statistical comparison: exact Mann–Whitney U (ties included), Benjamini–Hochberg, thresholds, severities
 - [ ] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
 - [ ] **M5** · Attribution to changed methods (git diff + JavaParser)
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
