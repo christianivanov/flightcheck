@@ -77,6 +77,14 @@ public final class ComparisonEngine {
                     List.of("needs at least %d runs per side, has %d base and %d head"
                             .formatted(config.minRuns(), base.size(), head.size())));
         }
+        double smallestP = Statistics.smallestPossibleP(base.size(), head.size());
+        if (smallestP >= config.alpha()) {
+            return new ScenarioComparison(scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(), List.of(),
+                    List.of(String.format(Locale.ROOT,
+                            "with %d base and %d head runs the smallest possible p-value is %.3f, not below α = %s: "
+                                    + "add runs so that a real difference can be told apart",
+                            base.size(), head.size(), smallestP, config.alpha())));
+        }
 
         var warnings = new ArrayList<String>();
         var all = new ArrayList<MetricSnapshot>(base);

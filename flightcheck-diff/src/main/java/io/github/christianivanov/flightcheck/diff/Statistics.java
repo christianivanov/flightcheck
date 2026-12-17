@@ -152,6 +152,20 @@ final class Statistics {
         return adjusted;
     }
 
+    /**
+     * The smallest two-sided p-value an exact Mann–Whitney test can give for these sample sizes:
+     * both complete separations out of all C(n1 + n2, n1) splits.
+     */
+    static double smallestPossibleP(int n1, int n2) {
+        double splits = 1;
+        int n = n1 + n2;
+        int k = Math.min(n1, n2);
+        for (int i = 1; i <= k; i++) {
+            splits = splits * (n - k + i) / i;
+        }
+        return Math.min(1.0, 2 / splits);
+    }
+
     static double median(double[] values) {
         if (values.length == 0) {
             throw new IllegalArgumentException("no values");

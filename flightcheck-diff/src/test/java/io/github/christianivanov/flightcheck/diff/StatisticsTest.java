@@ -70,6 +70,14 @@ class StatisticsTest {
     }
 
     @Test
+    void smallestPossiblePValues() {
+        assertThat(Statistics.smallestPossibleP(3, 3)).isCloseTo(0.1, within(1e-12));
+        assertThat(Statistics.smallestPossibleP(4, 4)).isCloseTo(2.0 / 70, within(1e-12));
+        assertThat(Statistics.smallestPossibleP(5, 5)).isCloseTo(2.0 / 252, within(1e-12));
+        assertThat(Statistics.smallestPossibleP(5, 4)).isCloseTo(2.0 / 126, within(1e-12));
+    }
+
+    @Test
     void medians() {
         assertThat(Statistics.median(new double[] {3, 1, 2})).isEqualTo(2);
         assertThat(Statistics.median(new double[] {4, 1, 3, 2})).isEqualTo(2.5);

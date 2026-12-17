@@ -160,6 +160,26 @@ class ComparisonEngineTest {
     }
 
     @Test
+    void runsThatCannotReachSignificanceAtTheChosenAlphaAreInsufficientData() {
+        var strict = new ComparisonEngine(DiffConfig.defaults().withAlpha(0.01));
+        var base = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 2));
+        var head = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 40));
+
+        var scenario = strict.compare(Map.of(SCENARIO, base), Map.of(SCENARIO, head)).scenarios().getFirst();
+
+        assertThat(scenario.status()).isEqualTo(Status.INSUFFICIENT_DATA);
+        assertThat(scenario.warnings()).singleElement().asString().contains("smallest possible p-value is 0.029");
+    }
+
+    @Test
+    void fourRunsPerSideAreEnoughAtTheDefaultAlpha() {
+        var base = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 2));
+        var head = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 40));
+
+        assertThat(compare(base, head).regressions()).hasSize(1);
+    }
+
+    @Test
     void idsAreNumberedInReportOrderAcrossScenarios() {
         var base = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 80_000 + 100 * i)
                 .frame(MetricId.EXCEPTIONS, REPOSITORY, 0).global(MetricId.EXCEPTIONS, 0));

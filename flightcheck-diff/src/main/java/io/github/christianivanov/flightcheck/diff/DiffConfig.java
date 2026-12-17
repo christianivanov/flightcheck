@@ -35,8 +35,9 @@ public record DiffConfig(double alpha, int minRuns, Map<MetricId, Threshold> thr
     }
 
     /**
-     * Defaults: α = 0.05 and at least 3 runs per side (with fewer, no difference can be
-     * significant). Thresholds follow how stable each metric is on a shared CI runner.
+     * Defaults: α = 0.05 and at least 4 runs per side. With 3 runs per side the smallest p-value
+     * Mann–Whitney can produce is 0.1, so nothing could ever be significant; with 4 it is 0.029.
+     * Thresholds follow how stable each metric is on a shared CI runner.
      */
     public static DiffConfig defaults() {
         var t = new EnumMap<MetricId, Threshold>(MetricId.class);
@@ -55,7 +56,7 @@ public record DiffConfig(double alpha, int minRuns, Map<MetricId, Threshold> thr
         t.put(MetricId.GC_COUNT, Threshold.of(0.25, 0.0001, Reliability.MEDIUM));
         t.put(MetricId.GC_PAUSE_NANOS, Threshold.of(0.25, 10 * MICROSECOND, Reliability.LOW));
         t.put(MetricId.CPU_SAMPLES_SHARE, Threshold.of(0.25, 0.02, Reliability.LOW));
-        return new DiffConfig(0.05, 3, t);
+        return new DiffConfig(0.05, 4, t);
     }
 
     public Threshold threshold(MetricId metric) {
