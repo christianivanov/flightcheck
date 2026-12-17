@@ -17,9 +17,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Compares base and head recordings scenario by scenario.
@@ -39,7 +41,17 @@ import java.util.stream.Collectors;
  */
 public final class ComparisonEngine {
 
+    /** Above this coefficient of variation the base runs are too noisy to trust without a warning. */
     private static final double NOISY_BASE_CV = 0.25;
+
+    /** Regressions first, then by severity, metric and the size of the change. */
+    private static final Comparator<Finding> FINDING_ORDER = Comparator
+            .comparing(Finding::kind)
+            .thenComparing(Finding::severity, Comparator.reverseOrder())
+            .thenComparing(Finding::metric)
+            .thenComparing(finding -> finding.frame().isPresent())
+            .thenComparing(finding -> Math.abs(finding.relativeDelta()), Comparator.reverseOrder())
+            .thenComparing(finding -> finding.frame().map(FrameKey::toString).orElse(""));
 
     private final DiffConfig config;
 
@@ -62,8 +74,10 @@ public final class ComparisonEngine {
             var headRuns = head.getOrDefault(scenario, List.of());
             results.add(compareScenario(scenario, baseRuns, headRuns));
         }
-        return new Comparison(assignIds(results), config);
+        return new Comparison(numberFindings(results), config);
     }
+
+    // ---------------------------------------------------------------- one scenario
 
     private ScenarioComparison compareScenario(String scenario, List<MetricSnapshot> base, List<MetricSnapshot> head) {
         if (base.isEmpty()) {
@@ -72,126 +86,143 @@ public final class ComparisonEngine {
         if (head.isEmpty()) {
             return new ScenarioComparison(scenario, Status.REMOVED, base.size(), 0, List.of(), List.of());
         }
-        if (base.size() < config.minRuns() || head.size() < config.minRuns()) {
-            return new ScenarioComparison(scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(), List.of(),
-                    List.of("needs at least %d runs per side, has %d base and %d head"
-                            .formatted(config.minRuns(), base.size(), head.size())));
+        var tooFewRuns = whyTooFewRuns(base.size(), head.size());
+        if (tooFewRuns.isPresent()) {
+            return new ScenarioComparison(scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(),
+                    List.of(), List.of(tooFewRuns.get()));
         }
-        double smallestP = Statistics.smallestPossibleP(base.size(), head.size());
+
+        var unmeasured = unmeasuredMetrics(base, head);
+        var candidates = materialChanges(base, head, unmeasured);
+        var findings = significantFindings(scenario, candidates, base, head);
+        var warnings = warnings(base, head, unmeasured);
+        return new ScenarioComparison(scenario, Status.COMPARED, base.size(), head.size(), findings, warnings);
+    }
+
+    /**
+     * Why these run counts cannot show a difference, if they cannot: fewer runs than configured,
+     * or so few that even completely separated samples would not reach α.
+     */
+    private Optional<String> whyTooFewRuns(int baseRuns, int headRuns) {
+        if (baseRuns < config.minRuns() || headRuns < config.minRuns()) {
+            return Optional.of("needs at least %d runs per side, has %d base and %d head"
+                    .formatted(config.minRuns(), baseRuns, headRuns));
+        }
+        double smallestP = Statistics.smallestPossibleP(baseRuns, headRuns);
         if (smallestP >= config.alpha()) {
-            return new ScenarioComparison(scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(), List.of(),
-                    List.of(String.format(Locale.ROOT,
-                            "with %d base and %d head runs the smallest possible p-value is %.3f, not below α = %s: "
-                                    + "add runs so that a real difference can be told apart",
-                            base.size(), head.size(), smallestP, config.alpha())));
+            return Optional.of(String.format(Locale.ROOT,
+                    "with %d base and %d head runs the smallest possible p-value is %.3f, not below α = %s: "
+                            + "add runs so that a real difference can be told apart",
+                    baseRuns, headRuns, smallestP, config.alpha()));
         }
+        return Optional.empty();
+    }
 
-        var warnings = new ArrayList<String>();
-        var all = new ArrayList<MetricSnapshot>(base);
-        all.addAll(head);
-        if (all.stream().anyMatch(s -> s.meta().normalization() == Normalization.PER_SECOND)) {
-            warnings.add("some recordings have no iteration markers: values are per second, "
-                    + "which is only fair if both sides ran the same load for the same time");
-        }
-        var unmeasured = EnumSet.noneOf(MetricId.class);
-        all.forEach(s -> unmeasured.addAll(s.meta().missingMetrics()));
-        if (!unmeasured.isEmpty()) {
-            warnings.add("not recorded, so not compared: " + unmeasured.stream()
-                    .map(MetricId::label).collect(Collectors.joining(", ")));
-        }
+    // ---------------------------------------------------------------- material changes
 
+    /** A change big enough to matter, waiting for the multiple-testing correction. */
+    private record Candidate(MetricId metric, FrameKey frame, double[] base, double[] head,
+                             double baseMedian, double headMedian, double p) {
+    }
+
+    /** Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value. */
+    private List<Candidate> materialChanges(List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
         var candidates = new ArrayList<Candidate>();
         for (MetricId metric : MetricId.values()) {
             if (unmeasured.contains(metric)) {
                 continue;
             }
-            var threshold = config.threshold(metric);
             if (metric.hasGlobal()) {
-                double[] b = values(base, s -> s.global(metric).orElse(0.0));
-                double[] h = values(head, s -> s.global(metric).orElse(0.0));
-                addIfMaterial(candidates, metric, null, b, h, threshold);
-                if (metric == MetricId.ALLOC_BYTES) {
-                    double cv = Statistics.coefficientOfVariation(b);
-                    if (cv > NOISY_BASE_CV) {
-                        warnings.add(String.format(Locale.ROOT,
-                                "base runs disagree on allocation by %.0f %% (coefficient of variation): "
-                                        + "the workload may not be deterministic", cv * 100));
-                    }
-                }
+                double[] baseValues = values(base, run -> run.global(metric).orElse(0.0));
+                double[] headValues = values(head, run -> run.global(metric).orElse(0.0));
+                testIfMaterial(metric, null, baseValues, headValues).ifPresent(candidates::add);
             }
             if (metric.hasFrames()) {
-                var frames = new TreeSet<FrameKey>();
-                all.forEach(s -> frames.addAll(s.frames(metric).keySet()));
-                for (FrameKey frame : frames) {
-                    double[] b = values(base, s -> s.frame(metric, frame));
-                    double[] h = values(head, s -> s.frame(metric, frame));
-                    addIfMaterial(candidates, metric, frame, b, h, threshold);
+                for (FrameKey frame : framesSeen(metric, base, head)) {
+                    double[] baseValues = values(base, run -> run.frame(metric, frame));
+                    double[] headValues = values(head, run -> run.frame(metric, frame));
+                    testIfMaterial(metric, frame, baseValues, headValues).ifPresent(candidates::add);
                 }
             }
         }
+        return candidates;
+    }
 
-        double[] q = Statistics.benjaminiHochberg(candidates.stream().mapToDouble(Candidate::p).toArray());
+    private Optional<Candidate> testIfMaterial(MetricId metric, FrameKey frame, double[] base, double[] head) {
+        double baseMedian = Statistics.median(base);
+        double headMedian = Statistics.median(head);
+        if (!config.threshold(metric).isMaterial(baseMedian, headMedian)) {
+            return Optional.empty();
+        }
+        double p = Statistics.mannWhitney(head, base).p();
+        return Optional.of(new Candidate(metric, frame, base, head, baseMedian, headMedian, p));
+    }
+
+    // ---------------------------------------------------------------- findings
+
+    /** The candidates whose Benjamini–Hochberg q-value is below α, worst first. */
+    private List<Finding> significantFindings(
+            String scenario, List<Candidate> candidates, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        double[] pValues = candidates.stream().mapToDouble(Candidate::p).toArray();
+        double[] qValues = Statistics.benjaminiHochberg(pValues);
+
         var findings = new ArrayList<Finding>();
         for (int i = 0; i < candidates.size(); i++) {
-            if (q[i] < config.alpha()) {
-                findings.add(toFinding(scenario, candidates.get(i), q[i], base, head));
+            if (qValues[i] < config.alpha()) {
+                findings.add(toFinding(scenario, candidates.get(i), qValues[i], base, head));
             }
         }
         findings.sort(FINDING_ORDER);
-        return new ScenarioComparison(scenario, Status.COMPARED, base.size(), head.size(), findings, warnings);
+        return findings;
     }
 
-    private record Candidate(MetricId metric, FrameKey frame, double[] base, double[] head,
-                             double baseMedian, double headMedian, double p) {
-    }
+    private Finding toFinding(
+            String scenario, Candidate candidate, double q, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        MetricId metric = candidate.metric();
+        Kind kind = candidate.headMedian() > candidate.baseMedian() ? Kind.REGRESSION : Kind.IMPROVEMENT;
+        Severity severity = severity(kind, config.threshold(metric), candidate.baseMedian(), candidate.headMedian());
 
-    private static void addIfMaterial(
-            List<Candidate> candidates, MetricId metric, FrameKey frame, double[] base, double[] head, Threshold threshold) {
-        double baseMedian = Statistics.median(base);
-        double headMedian = Statistics.median(head);
-        if (!threshold.isMaterial(baseMedian, headMedian)) {
-            return;
-        }
-        double p = Statistics.mannWhitney(head, base).p();
-        candidates.add(new Candidate(metric, frame, base, head, baseMedian, headMedian, p));
-    }
+        Optional<FrameKey> frame = Optional.ofNullable(candidate.frame());
+        Optional<FrameKey> leaf = frame.flatMap(f -> dominantLeaf(metric, f, head).or(() -> dominantLeaf(metric, f, base)));
+        Set<FrameKey> callers = frame.isPresent() ? callersSeen(frame.get(), base, head) : Set.of();
 
-    private Finding toFinding(String scenario, Candidate c, double q, List<MetricSnapshot> base, List<MetricSnapshot> head) {
-        Kind kind = c.headMedian() > c.baseMedian() ? Kind.REGRESSION : Kind.IMPROVEMENT;
-        var threshold = config.threshold(c.metric());
-        Optional<FrameKey> frame = Optional.ofNullable(c.frame());
-        Optional<FrameKey> leaf = frame.flatMap(f -> dominantLeaf(c.metric(), f, head).or(() -> dominantLeaf(c.metric(), f, base)));
-        Set<FrameKey> callers = frame.map(f -> {
-            var union = new TreeSet<FrameKey>();
-            base.forEach(s -> union.addAll(s.callers().getOrDefault(f, Set.of())));
-            head.forEach(s -> union.addAll(s.callers().getOrDefault(f, Set.of())));
-            return (Set<FrameKey>) union;
-        }).orElse(Set.of());
-        return new Finding("", scenario, kind, severity(kind, threshold, c.baseMedian(), c.headMedian()),
-                c.metric(), frame, leaf, callers, boxed(c.base()), boxed(c.head()),
-                c.baseMedian(), c.headMedian(), c.p(), q);
+        return new Finding("", scenario, kind, severity, metric, frame, leaf, callers,
+                boxed(candidate.base()), boxed(candidate.head()),
+                candidate.baseMedian(), candidate.headMedian(), candidate.p(), q);
     }
 
     /**
-     * Severity of a change: {@code CRITICAL} for at least +50 % and ten floors (or five triggers),
-     * otherwise {@code WARNING}; then capped by how reliable the metric is.
+     * How bad a significant change is.
+     *
+     * <ul>
+     *   <li>Improvements are always {@code INFO}.</li>
+     *   <li>A regression is {@code CRITICAL} when it is large (at least +50 % and ten times the
+     *       floor) or when it adds many events (five times the absolute trigger); otherwise it is a
+     *       {@code WARNING}.</li>
+     *   <li>Less reliable metrics need more: a {@code MEDIUM} one is only critical from +100 %, a
+     *       {@code LOW} one is a warning from +100 % and otherwise only information.</li>
+     * </ul>
      */
-    static Severity severity(Kind kind, Threshold threshold, double base, double head) {
+    static Severity severity(Kind kind, Threshold threshold, double baseMedian, double headMedian) {
         if (kind == Kind.IMPROVEMENT) {
             return Severity.INFO;
         }
-        double delta = head - base;
-        double relative = base == 0 ? Double.POSITIVE_INFINITY : delta / Math.abs(base);
+        double delta = headMedian - baseMedian;
+        double relative = baseMedian == 0 ? Double.POSITIVE_INFINITY : delta / Math.abs(baseMedian);
+        boolean doubledOrMore = relative >= 1.0;
+
         boolean large = relative >= 0.5 && delta >= 10 * threshold.floor();
-        boolean manyMore = !Double.isNaN(threshold.absoluteTrigger()) && delta >= 5 * threshold.absoluteTrigger();
-        Severity severity = large || manyMore ? Severity.CRITICAL : Severity.WARNING;
+        boolean manyMoreEvents = threshold.hasAbsoluteTrigger() && delta >= 5 * threshold.absoluteTrigger();
+        Severity bySize = large || manyMoreEvents ? Severity.CRITICAL : Severity.WARNING;
+
         return switch (threshold.reliability()) {
-            case HIGH -> severity;
-            case MEDIUM -> severity == Severity.CRITICAL && relative < 1.0 ? Severity.WARNING : severity;
-            case LOW -> relative >= 1.0 ? Severity.WARNING : Severity.INFO;
+            case HIGH -> bySize;
+            case MEDIUM -> bySize == Severity.CRITICAL && !doubledOrMore ? Severity.WARNING : bySize;
+            case LOW -> doubledOrMore ? Severity.WARNING : Severity.INFO;
         };
     }
 
+    /** The leaf most runs name for this frame; ties go to the smallest leaf, so the result is stable. */
     private static Optional<FrameKey> dominantLeaf(MetricId metric, FrameKey frame, List<MetricSnapshot> runs) {
         var votes = new HashMap<FrameKey, Integer>();
         for (var run : runs) {
@@ -201,30 +232,72 @@ public final class ComparisonEngine {
             }
         }
         return votes.entrySet().stream()
-                .max(Map.Entry.<FrameKey, Integer>comparingByValue().thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
+                .max(Map.Entry.<FrameKey, Integer>comparingByValue()
+                        .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
                 .map(Map.Entry::getKey);
     }
 
-    /** Regressions first, then by severity, metric and the size of the change. */
-    private static final Comparator<Finding> FINDING_ORDER = Comparator
-            .comparing(Finding::kind)
-            .thenComparing(Finding::severity, Comparator.reverseOrder())
-            .thenComparing(Finding::metric)
-            .thenComparing(f -> f.frame().isPresent())
-            .thenComparing(f -> Math.abs(f.relativeDelta()), Comparator.reverseOrder())
-            .thenComparing(f -> f.frame().map(FrameKey::toString).orElse(""));
+    // ---------------------------------------------------------------- warnings
 
-    private static List<ScenarioComparison> assignIds(List<ScenarioComparison> scenarios) {
+    private static List<String> warnings(List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
+        var warnings = new ArrayList<String>();
+        if (allRuns(base, head).anyMatch(run -> run.meta().normalization() == Normalization.PER_SECOND)) {
+            warnings.add("some recordings have no iteration markers: values are per second, "
+                    + "which is only fair if both sides ran the same load for the same time");
+        }
+        if (!unmeasured.isEmpty()) {
+            warnings.add("not recorded, so not compared: " + unmeasured.stream()
+                    .map(MetricId::label).collect(Collectors.joining(", ")));
+        }
+        if (!unmeasured.contains(MetricId.ALLOC_BYTES)) {
+            double variation = Statistics.coefficientOfVariation(
+                    values(base, run -> run.global(MetricId.ALLOC_BYTES).orElse(0.0)));
+            if (variation > NOISY_BASE_CV) {
+                warnings.add(String.format(Locale.ROOT,
+                        "base runs disagree on allocation by %.0f %% (coefficient of variation): "
+                                + "the workload may not be deterministic", variation * 100));
+            }
+        }
+        return warnings;
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static Set<MetricId> unmeasuredMetrics(List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        var unmeasured = EnumSet.noneOf(MetricId.class);
+        allRuns(base, head).forEach(run -> unmeasured.addAll(run.meta().missingMetrics()));
+        return unmeasured;
+    }
+
+    private static SortedSet<FrameKey> framesSeen(MetricId metric, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        var frames = new TreeSet<FrameKey>();
+        allRuns(base, head).forEach(run -> frames.addAll(run.frames(metric).keySet()));
+        return frames;
+    }
+
+    private static SortedSet<FrameKey> callersSeen(FrameKey frame, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        var callers = new TreeSet<FrameKey>();
+        allRuns(base, head).forEach(run -> callers.addAll(run.callers().getOrDefault(frame, Set.of())));
+        return callers;
+    }
+
+    /** Gives findings the ids F1, F2, … across all scenarios, in report order. */
+    private static List<ScenarioComparison> numberFindings(List<ScenarioComparison> scenarios) {
         int next = 1;
         var numbered = new ArrayList<ScenarioComparison>();
-        for (var s : scenarios) {
+        for (var scenario : scenarios) {
             var findings = new ArrayList<Finding>();
-            for (var f : s.findings()) {
-                findings.add(f.withId("F" + next++));
+            for (var finding : scenario.findings()) {
+                findings.add(finding.withId("F" + next++));
             }
-            numbered.add(new ScenarioComparison(s.scenario(), s.status(), s.baseRuns(), s.headRuns(), findings, s.warnings()));
+            numbered.add(new ScenarioComparison(scenario.scenario(), scenario.status(),
+                    scenario.baseRuns(), scenario.headRuns(), findings, scenario.warnings()));
         }
         return numbered;
+    }
+
+    private static Stream<MetricSnapshot> allRuns(List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        return Stream.concat(base.stream(), head.stream());
     }
 
     private static double[] values(List<MetricSnapshot> runs, ToDoubleFunction<MetricSnapshot> value) {

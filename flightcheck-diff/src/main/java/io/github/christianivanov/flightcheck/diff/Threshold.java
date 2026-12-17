@@ -26,10 +26,15 @@ public record Threshold(double relative, double floor, double absoluteTrigger, R
         return new Threshold(relative, floor, Double.NaN, reliability);
     }
 
+    /** Whether a change of {@link #absoluteTrigger()} counts on its own for this metric. */
+    boolean hasAbsoluteTrigger() {
+        return !Double.isNaN(absoluteTrigger);
+    }
+
     /** Whether moving the median from {@code base} to {@code head} is a change worth testing. */
     boolean isMaterial(double base, double head) {
         double delta = Math.abs(head - base);
-        if (!Double.isNaN(absoluteTrigger) && delta >= absoluteTrigger) {
+        if (hasAbsoluteTrigger() && delta >= absoluteTrigger) {
             return true;
         }
         if (delta < floor || delta == 0) {
