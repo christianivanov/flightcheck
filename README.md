@@ -65,9 +65,14 @@ between two identical runs, and that a code change moves for real:
    Warm-up iterations run before the recording starts.
 2. **Measure.** Every metric is divided by the number of iterations, and attributed to the
    first stack frame that belongs to **your** code: `OrderMapper.toDto`, not `Arrays.copyOf`.
-3. **Compare.** Mann–Whitney U, a non-parametric test, with Benjamini–Hochberg correction across
-   frames. A finding needs a significant p-value, a relative change above the metric's
-   threshold **and** an absolute floor, so "+300 % of 2 bytes" never pages anyone.
+3. **Compare.** A change must first be *material*: above the metric's relative threshold and
+   absolute floor, so "+300 % of 2 bytes" never pages anyone (counts also have an absolute
+   trigger: one more query per request always matters). Material changes then get an exact
+   Mann–Whitney U test, ties included, and Benjamini–Hochberg correction. Testing only material
+   changes is deliberate: with 5 runs per side the smallest possible p-value is 2/252, so
+   correcting over every frame in a large application would make any finding impossible. For the
+   same reason flightcheck refuses to compare fewer than 4 runs per side, where no difference
+   could ever be significant at α = 0.05.
 4. **Attribute.** The git diff and the parsed Java sources say whether the regressing method was
    changed directly, is called more often by a changed caller, or has nothing to do with the PR.
 5. **Report.** One PR comment, edited in place on every push, plus JSON and an exit code.
@@ -193,7 +198,7 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M1** · Iteration marker event, tuned JFR settings, JFR → per-iteration metrics, `flightcheck snapshot`
 - [x] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`, warm-up outside the recording
 - [x] **M3** · Statistical comparison: exact Mann–Whitney U (ties included), Benjamini–Hochberg, thresholds, severities
-- [ ] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
+- [x] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
 - [ ] **M5** · Attribution to changed methods (git diff + JavaParser)
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
 - [ ] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
@@ -207,9 +212,29 @@ Gradle plugins, JDBC-level query events.
 Requires JDK 21 or newer; the Maven wrapper is included.
 
 ```bash
-./mvnw verify
-java -jar flightcheck-cli/target/flightcheck.jar snapshot recording.jfr --app-packages com.acme
+./mvnw verify                                   # builds flightcheck-cli/target/flightcheck.jar
+
+# Record each side (4+ runs; 5 recommended), then compare:
+FLIGHTCHECK_LABEL=base FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on main, runs 1..5
+FLIGHTCHECK_LABEL=head FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on your branch, runs 1..5
+
+java -jar flightcheck.jar compare \
+  --base target/flightcheck/base --head target/flightcheck/head \
+  --app-packages com.acme --base-label main --head-label my-branch
+
+# Inspect one recording:
+java -jar flightcheck.jar snapshot target/flightcheck/head/MyScenario.step/run-1.jfr --app-packages com.acme
 ```
+
+`flightcheck run` (next milestone) will do the checkouts and the interleaved runs for you.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | No regression at or above `--fail-on` (default `critical`) |
+| `1` | A regression at or above `--fail-on` |
+| `2` | Invalid usage |
+| `3` | A scenario had too few runs to tell anything apart |
+| `4` | Unexpected error, such as an unreadable recording; never reported as a regression |
 
 ## License
 
