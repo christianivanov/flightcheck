@@ -8,7 +8,7 @@ class JsonReportTest {
 
     @Test
     void rendersAStableVersionedDocument() throws Exception {
-        String json = JsonReport.render(Fixtures.mixed(), Fixtures.CONTEXT);
+        String json = JsonReport.render(Fixtures.mixed(), Fixtures.mixedAttributions(), Fixtures.CONTEXT);
 
         assertThat(json).contains("\"schemaVersion\": 1").contains("\"verdict\": \"FAIL\"");
         GoldenFiles.assertMatches(json, "mixed.json");

@@ -16,7 +16,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.christianivanov.flightcheck</groupId>
-            <artifactId>flightcheck-diff</artifactId>
+            <artifactId>flightcheck-attrib</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>

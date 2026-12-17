@@ -5,17 +5,17 @@
 
 ### ❌ `UpcomingFixturesScenario.listUpcoming`
 
-| | Where | Metric per iteration | main → PR #42 | Change | Severity | Confidence |
-|---|---|---|---|---|---|---|
-| **F1** | _whole scenario_ | Socket ops | 4 → 42 | **+950 %** | 🔴 critical | high |
-| **F2** | `FixtureRepository.findUpcoming` | Socket ops | 2 → 40 | **+1900 %** | 🔴 critical | high |
-| **F3** | `OddsMapper.toDto` | Allocated | 20.0 KiB → 24.1 KiB | **+21 %** | 🟠 warning | high |
+| | Where | Metric per iteration | main → PR #42 | Change | Severity | Confidence | Attribution |
+|---|---|---|---|---|---|---|---|
+| **F1** | _whole scenario_ | Socket ops | 4 → 42 | **+950 %** | 🔴 critical | high | — |
+| **F2** | `FixtureRepository.findUpcoming` | Socket ops | 2 → 40 | **+1900 %** | 🔴 critical | high | changed here |
+| **F3** | `OddsMapper.toDto` | Allocated | 20.0 KiB → 24.1 KiB | **+21 %** | 🟠 warning | high | called by changed `FixtureController.upcoming` |
 
 **Improvements**
 
-| | Where | Metric per iteration | main → PR #42 | Change | Severity | Confidence |
-|---|---|---|---|---|---|---|
-| **F4** | _whole scenario_ | Exceptions | 2 → 0 | **−100 %** | 🟢 improvement | high |
+| | Where | Metric per iteration | main → PR #42 | Change | Severity | Confidence | Attribution |
+|---|---|---|---|---|---|---|---|
+| **F4** | _whole scenario_ | Exceptions | 2 → 0 | **−100 %** | 🟢 improvement | high | — |
 
 <details><summary><b>F1</b> · Socket ops in the whole scenario</summary>
 
@@ -36,9 +36,23 @@ Mann–Whitney p = 0.0079, Benjamini–Hochberg q = 0.0238.
 | PR #42 | 40 | 40, 40, 40, 40, 40 |
 
 Mann–Whitney p = 0.0079, Benjamini–Hochberg q = 0.0238.<br>
-Method: `com.acme.fixtures.FixtureRepository#findUpcoming`.<br>
+Method: `com.acme.fixtures.FixtureRepository#findUpcoming` in `src/main/java/com/acme/fixtures/FixtureRepository.java:31-42`.<br>
 Mostly inside `NioSocketImpl.write`.<br>
-Called from `FixtureController.upcoming`.
+Called from `FixtureController.upcoming`.<br>
+This method was changed in `PR #42`.
+
+`src/main/java/com/acme/fixtures/FixtureRepository.java` lines 33–39:
+
+```diff
+ List<Fixture> findUpcoming(String league) {
+     var fixtures = jdbc.query(UPCOMING, MAPPER, league);
+-    return withOdds(fixtures);
++    for (var fixture : fixtures) {
++        fixture.setOdds(jdbc.query(ODDS, ODDS_MAPPER, fixture.id()));
++    }
++    return fixtures;
+ }
+```
 
 </details>
 
@@ -50,9 +64,10 @@ Called from `FixtureController.upcoming`.
 | PR #42 | 24.1 KiB | 24.0 KiB, 24.2 KiB, 23.9 KiB, 24.5 KiB, 24.1 KiB |
 
 Mann–Whitney p = 0.0079, Benjamini–Hochberg q = 0.0238.<br>
-Method: `com.acme.fixtures.OddsMapper#toDto`.<br>
+Method: `com.acme.fixtures.OddsMapper#toDto` in `src/main/java/com/acme/fixtures/OddsMapper.java:12-20`.<br>
 Mostly inside `StringBuilder.append`.<br>
-Called from `FixtureController.upcoming`.
+Called from `FixtureController.upcoming`.<br>
+Unchanged, but called by changed code: `FixtureController.upcoming`.
 
 </details>
 

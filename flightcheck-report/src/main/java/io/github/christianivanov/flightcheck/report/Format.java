@@ -1,9 +1,14 @@
 package io.github.christianivanov.flightcheck.report;
 
+import io.github.christianivanov.flightcheck.attrib.Attribution;
+import io.github.christianivanov.flightcheck.attrib.AttributionKind;
 import io.github.christianivanov.flightcheck.core.FrameKey;
+import io.github.christianivanov.flightcheck.diff.Comparison;
 import io.github.christianivanov.flightcheck.diff.Finding;
+import io.github.christianivanov.flightcheck.diff.Reliability;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** Text shared by the report formats. */
@@ -39,6 +44,28 @@ final class Format {
 
     static String probability(double p) {
         return p >= 0.001 ? String.format(Locale.ROOT, "%.4f", p) : String.format(Locale.ROOT, "%.1e", p);
+    }
+
+    /**
+     * How far to trust a finding: the reliability of its metric, one level lower when nothing the
+     * pull request changed is on its stacks.
+     */
+    static Reliability confidence(Finding finding, Comparison comparison, Optional<Attribution> attribution) {
+        Reliability reliability = comparison.config().threshold(finding.metric()).reliability();
+        boolean unattributed = attribution.map(a -> a.kind() == AttributionKind.UNATTRIBUTED).orElse(false);
+        if (!unattributed) {
+            return reliability;
+        }
+        return reliability == Reliability.HIGH ? Reliability.MEDIUM : Reliability.LOW;
+    }
+
+    /** {@code changed here}, {@code via OrderController.list}, {@code not in this diff}. */
+    static String attribution(Attribution attribution) {
+        return switch (attribution.kind()) {
+            case DIRECT -> "changed here";
+            case CALLEE -> "called by changed `" + attribution.changedMethods().getFirst() + "`";
+            case UNATTRIBUTED -> "not in this diff";
+        };
     }
 
     static String plural(long count, String singular) {

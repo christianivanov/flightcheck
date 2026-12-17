@@ -1,5 +1,8 @@
 package io.github.christianivanov.flightcheck.report;
 
+import io.github.christianivanov.flightcheck.attrib.Attribution;
+import io.github.christianivanov.flightcheck.attrib.AttributionKind;
+import io.github.christianivanov.flightcheck.attrib.CodeHunk;
 import io.github.christianivanov.flightcheck.core.FrameKey;
 import io.github.christianivanov.flightcheck.core.MetricId;
 import io.github.christianivanov.flightcheck.diff.Comparison;
@@ -10,6 +13,7 @@ import io.github.christianivanov.flightcheck.diff.ScenarioComparison;
 import io.github.christianivanov.flightcheck.diff.ScenarioComparison.Status;
 import io.github.christianivanov.flightcheck.diff.Severity;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,6 +53,26 @@ final class Fixtures {
                 new ScenarioComparison("UpcomingFixturesScenario.listUpcoming", Status.COMPARED, 5, 5,
                         List.of(nPlusOneGlobal, nPlusOneFrame, allocation, improvement), List.of())),
                 DiffConfig.defaults());
+    }
+
+    /** F2 changed directly, F3 called by changed code. */
+    static Map<String, Attribution> mixedAttributions() {
+        var repository = new Attribution(AttributionKind.DIRECT,
+                Optional.of(new Attribution.Location("src/main/java/com/acme/fixtures/FixtureRepository.java", 31, 42)),
+                List.of("FixtureRepository.findUpcoming"),
+                List.of(new CodeHunk("src/main/java/com/acme/fixtures/FixtureRepository.java", 33, 39, """
+                         List<Fixture> findUpcoming(String league) {
+                             var fixtures = jdbc.query(UPCOMING, MAPPER, league);
+                        -    return withOdds(fixtures);
+                        +    for (var fixture : fixtures) {
+                        +        fixture.setOdds(jdbc.query(ODDS, ODDS_MAPPER, fixture.id()));
+                        +    }
+                        +    return fixtures;
+                         }""")));
+        var mapper = new Attribution(AttributionKind.CALLEE,
+                Optional.of(new Attribution.Location("src/main/java/com/acme/fixtures/OddsMapper.java", 12, 20)),
+                List.of("FixtureController.upcoming"), List.of());
+        return Map.of("F2", repository, "F3", mapper);
     }
 
     static Comparison clean() {

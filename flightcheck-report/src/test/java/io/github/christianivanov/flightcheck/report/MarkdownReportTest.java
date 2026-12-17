@@ -8,7 +8,7 @@ class MarkdownReportTest {
 
     @Test
     void rendersEveryKindOfScenarioAndFinding() throws Exception {
-        String markdown = MarkdownReport.render(Fixtures.mixed(), Fixtures.CONTEXT);
+        String markdown = MarkdownReport.render(Fixtures.mixed(), Fixtures.mixedAttributions(), Fixtures.CONTEXT);
 
         assertThat(markdown).startsWith(MarkdownReport.MARKER + "\n## ❌ flightcheck · 2 critical findings");
         GoldenFiles.assertMatches(markdown, "mixed.md");
@@ -16,7 +16,7 @@ class MarkdownReportTest {
 
     @Test
     void cleanComparisonPasses() throws Exception {
-        String markdown = MarkdownReport.render(Fixtures.clean(), Fixtures.CONTEXT);
+        String markdown = MarkdownReport.render(Fixtures.clean(), java.util.Map.of(), Fixtures.CONTEXT);
 
         assertThat(markdown).contains("## ✅ flightcheck · no regressions");
         GoldenFiles.assertMatches(markdown, "clean.md");

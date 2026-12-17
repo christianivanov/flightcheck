@@ -1,5 +1,7 @@
 package io.github.christianivanov.flightcheck.report;
 
+import io.github.christianivanov.flightcheck.attrib.Attribution;
+import io.github.christianivanov.flightcheck.attrib.CodeHunk;
 import io.github.christianivanov.flightcheck.core.FrameKey;
 import io.github.christianivanov.flightcheck.diff.Comparison;
 import io.github.christianivanov.flightcheck.diff.Finding;
@@ -7,6 +9,7 @@ import io.github.christianivanov.flightcheck.diff.ScenarioComparison;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Renders a comparison as JSON for tools and for the LLM step. The layout is versioned by
@@ -19,7 +22,10 @@ public final class JsonReport {
     private JsonReport() {
     }
 
-    public static String render(Comparison comparison, ReportContext context) {
+    /**
+     * @param attributions how findings relate to the pull request's changes, by finding id; may be empty
+     */
+    public static String render(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
         var root = new LinkedHashMap<String, Object>();
         root.put("schemaVersion", SCHEMA_VERSION);
         var tool = new LinkedHashMap<String, Object>();
@@ -37,22 +43,25 @@ public final class JsonReport {
         config.put("alpha", comparison.config().alpha());
         config.put("minRuns", comparison.config().minRuns());
         root.put("config", config);
-        root.put("scenarios", comparison.scenarios().stream().map(s -> scenario(s, comparison)).toList());
+        root.put("scenarios", comparison.scenarios().stream().map(s -> scenario(s, comparison, attributions)).toList());
         return Json.write(root);
     }
 
-    private static Map<String, Object> scenario(ScenarioComparison scenario, Comparison comparison) {
+    private static Map<String, Object> scenario(
+            ScenarioComparison scenario, Comparison comparison, Map<String, Attribution> attributions) {
         var map = new LinkedHashMap<String, Object>();
         map.put("name", scenario.scenario());
         map.put("status", scenario.status());
         map.put("baseRuns", scenario.baseRuns());
         map.put("headRuns", scenario.headRuns());
         map.put("warnings", scenario.warnings());
-        map.put("findings", scenario.findings().stream().map(f -> finding(f, comparison)).toList());
+        map.put("findings", scenario.findings().stream()
+                .map(f -> finding(f, comparison, Optional.ofNullable(attributions.get(f.id()))))
+                .toList());
         return map;
     }
 
-    private static Map<String, Object> finding(Finding f, Comparison comparison) {
+    private static Map<String, Object> finding(Finding f, Comparison comparison, Optional<Attribution> attribution) {
         var map = new LinkedHashMap<String, Object>();
         map.put("id", f.id());
         map.put("kind", f.kind());
@@ -61,6 +70,7 @@ public final class JsonReport {
         map.put("metricLabel", f.metric().label());
         map.put("unit", f.metric().unit());
         map.put("reliability", comparison.config().threshold(f.metric()).reliability());
+        map.put("confidence", Format.confidence(f, comparison, attribution));
         map.put("frame", f.frame().map(JsonReport::frame).orElse(null));
         map.put("leaf", f.leaf().map(JsonReport::frame).orElse(null));
         map.put("callers", f.callers().stream().sorted().map(JsonReport::frame).toList());
@@ -70,6 +80,32 @@ public final class JsonReport {
         map.put("relativeDelta", Double.isInfinite(f.relativeDelta()) ? null : f.relativeDelta());
         map.put("pValue", f.pValue());
         map.put("qValue", f.qValue());
+        map.put("attribution", attribution.map(JsonReport::attribution).orElse(null));
+        return map;
+    }
+
+    private static Map<String, Object> attribution(Attribution attribution) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("kind", attribution.kind());
+        map.put("location", attribution.location().map(l -> {
+            var location = new LinkedHashMap<String, Object>();
+            location.put("file", l.file());
+            location.put("startLine", l.startLine());
+            location.put("endLine", l.endLine());
+            return location;
+        }).orElse(null));
+        map.put("changedMethods", attribution.changedMethods());
+        map.put("hunks", attribution.hunks().stream().map(JsonReport::hunk).toList());
+        return map;
+    }
+
+    private static Map<String, Object> hunk(CodeHunk hunk) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("reference", hunk.reference());
+        map.put("file", hunk.file());
+        map.put("startLine", hunk.startLine());
+        map.put("endLine", hunk.endLine());
+        map.put("diff", hunk.diff());
         return map;
     }
 

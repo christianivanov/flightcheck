@@ -26,7 +26,7 @@ class FormatTest {
                 List.of(new io.github.christianivanov.flightcheck.diff.ScenarioComparison("S.s",
                         io.github.christianivanov.flightcheck.diff.ScenarioComparison.Status.COMPARED, 5, 5,
                         List.of(finding(0, 3)), List.of())),
-                io.github.christianivanov.flightcheck.diff.DiffConfig.defaults()), Fixtures.CONTEXT))
+                io.github.christianivanov.flightcheck.diff.DiffConfig.defaults()), java.util.Map.of(), Fixtures.CONTEXT))
                 .contains("\"relativeDelta\": null");
     }
 

@@ -55,6 +55,7 @@
           "metricLabel": "Socket ops",
           "unit": "COUNT",
           "reliability": "HIGH",
+          "confidence": "HIGH",
           "frame": null,
           "leaf": null,
           "callers": [],
@@ -69,7 +70,8 @@
           "absoluteDelta": 38,
           "relativeDelta": 9.5,
           "pValue": 0.007936507937,
-          "qValue": 0.0238095238
+          "qValue": 0.0238095238,
+          "attribution": null
         },
         {
           "id": "F2",
@@ -79,6 +81,7 @@
           "metricLabel": "Socket ops",
           "unit": "COUNT",
           "reliability": "HIGH",
+          "confidence": "HIGH",
           "frame": {
             "class": "com.acme.fixtures.FixtureRepository",
             "method": "findUpcoming",
@@ -110,7 +113,25 @@
           "absoluteDelta": 38,
           "relativeDelta": 19,
           "pValue": 0.007936507937,
-          "qValue": 0.0238095238
+          "qValue": 0.0238095238,
+          "attribution": {
+            "kind": "DIRECT",
+            "location": {
+              "file": "src/main/java/com/acme/fixtures/FixtureRepository.java",
+              "startLine": 31,
+              "endLine": 42
+            },
+            "changedMethods": ["FixtureRepository.findUpcoming"],
+            "hunks": [
+              {
+                "reference": "hunk:FixtureRepository.java:33-39",
+                "file": "src/main/java/com/acme/fixtures/FixtureRepository.java",
+                "startLine": 33,
+                "endLine": 39,
+                "diff": " List<Fixture> findUpcoming(String league) {\n     var fixtures = jdbc.query(UPCOMING, MAPPER, league);\n-    return withOdds(fixtures);\n+    for (var fixture : fixtures) {\n+        fixture.setOdds(jdbc.query(ODDS, ODDS_MAPPER, fixture.id()));\n+    }\n+    return fixtures;\n }"
+              }
+            ]
+          }
         },
         {
           "id": "F3",
@@ -120,6 +141,7 @@
           "metricLabel": "Allocated",
           "unit": "BYTES",
           "reliability": "HIGH",
+          "confidence": "HIGH",
           "frame": {
             "class": "com.acme.fixtures.OddsMapper",
             "method": "toDto",
@@ -151,7 +173,17 @@
           "absoluteDelta": 4220,
           "relativeDelta": 0.2060546875,
           "pValue": 0.007936507937,
-          "qValue": 0.0238095238
+          "qValue": 0.0238095238,
+          "attribution": {
+            "kind": "CALLEE",
+            "location": {
+              "file": "src/main/java/com/acme/fixtures/OddsMapper.java",
+              "startLine": 12,
+              "endLine": 20
+            },
+            "changedMethods": ["FixtureController.upcoming"],
+            "hunks": []
+          }
         },
         {
           "id": "F4",
@@ -161,6 +193,7 @@
           "metricLabel": "Exceptions",
           "unit": "COUNT",
           "reliability": "HIGH",
+          "confidence": "HIGH",
           "frame": null,
           "leaf": null,
           "callers": [],
@@ -175,7 +208,8 @@
           "absoluteDelta": -2,
           "relativeDelta": -1,
           "pValue": 0.007936507937,
-          "qValue": 0.0238095238
+          "qValue": 0.0238095238,
+          "attribution": null
         }
       ]
     }
