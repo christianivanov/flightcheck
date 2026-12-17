@@ -29,6 +29,19 @@
             <groupId>info.picocli</groupId>
             <artifactId>picocli</artifactId>
         </dependency>
+
+        <!-- Tests record real test suites with the JUnit listener and compare them. -->
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-junit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
