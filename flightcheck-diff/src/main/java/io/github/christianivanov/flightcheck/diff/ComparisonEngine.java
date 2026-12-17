@@ -4,12 +4,13 @@ import io.github.christianivanov.flightcheck.core.FrameKey;
 import io.github.christianivanov.flightcheck.core.MetricId;
 import io.github.christianivanov.flightcheck.core.MetricSnapshot;
 import io.github.christianivanov.flightcheck.core.Normalization;
+import io.github.christianivanov.flightcheck.core.Unmeasured;
 import io.github.christianivanov.flightcheck.diff.Finding.Kind;
 import io.github.christianivanov.flightcheck.diff.ScenarioComparison.Status;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +21,6 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.ToDoubleFunction;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -93,7 +93,7 @@ public final class ComparisonEngine {
         }
 
         var unmeasured = unmeasuredMetrics(base, head);
-        var candidates = materialChanges(base, head, unmeasured);
+        var candidates = materialChanges(base, head, unmeasured.keySet());
         var findings = significantFindings(scenario, candidates, base, head);
         var warnings = warnings(base, head, unmeasured);
         return new ScenarioComparison(scenario, Status.COMPARED, base.size(), head.size(), findings, warnings);
@@ -239,17 +239,26 @@ public final class ComparisonEngine {
 
     // ---------------------------------------------------------------- warnings
 
-    private static List<String> warnings(List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
+    private static List<String> warnings(
+            List<MetricSnapshot> base, List<MetricSnapshot> head, Map<MetricId, Unmeasured> unmeasured) {
         var warnings = new ArrayList<String>();
         if (allRuns(base, head).anyMatch(run -> run.meta().normalization() == Normalization.PER_SECOND)) {
             warnings.add("some recordings have no iteration markers: values are per second, "
                     + "which is only fair if both sides ran the same load for the same time");
         }
-        if (!unmeasured.isEmpty()) {
-            warnings.add("not recorded, so not compared: " + unmeasured.stream()
-                    .map(MetricId::label).collect(Collectors.joining(", ")));
+        if (allRuns(base, head).anyMatch(run -> run.meta().normalization() == Normalization.PER_RUN)) {
+            warnings.add("totals across all tests of a run, because this JDK does not timestamp these events "
+                    + "and they cannot be told apart per test: a pull request that adds tests can raise them too");
         }
-        if (!unmeasured.contains(MetricId.ALLOC_BYTES)) {
+        for (Unmeasured reason : Unmeasured.values()) {
+            var metrics = unmeasured.entrySet().stream()
+                    .filter(entry -> entry.getValue() == reason)
+                    .map(entry -> entry.getKey().label())
+                    .toList();
+            reason.warning().filter(warning -> !metrics.isEmpty())
+                    .ifPresent(warning -> warnings.add(warning + ": " + String.join(", ", metrics)));
+        }
+        if (!unmeasured.containsKey(MetricId.ALLOC_BYTES)) {
             double variation = Statistics.coefficientOfVariation(
                     values(base, run -> run.global(MetricId.ALLOC_BYTES).orElse(0.0)));
             if (variation > NOISY_BASE_CV) {
@@ -263,9 +272,10 @@ public final class ComparisonEngine {
 
     // ---------------------------------------------------------------- helpers
 
-    private static Set<MetricId> unmeasuredMetrics(List<MetricSnapshot> base, List<MetricSnapshot> head) {
-        var unmeasured = EnumSet.noneOf(MetricId.class);
-        allRuns(base, head).forEach(run -> unmeasured.addAll(run.meta().missingMetrics()));
+    /** Metrics some run has no value for, with the reason; the first reason found wins. */
+    private static Map<MetricId, Unmeasured> unmeasuredMetrics(List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        var unmeasured = new EnumMap<MetricId, Unmeasured>(MetricId.class);
+        allRuns(base, head).forEach(run -> run.meta().unmeasured().forEach(unmeasured::putIfAbsent));
         return unmeasured;
     }
 

@@ -23,6 +23,13 @@ public final class Flightcheck {
     /** Name of the JFR event that marks one measured iteration. */
     public static final String ITERATION_EVENT = "flightcheck.Iteration";
 
+    /**
+     * Name of the JFR event that marks one execution of a test, written by the JUnit listener when
+     * it records a whole test suite. Its fields are {@code test}, the test's name, and
+     * {@code allocatedBytes}, what the test's thread allocated (negative if unknown).
+     */
+    public static final String TEST_EVENT = "flightcheck.Test";
+
     /** Classpath location of the bundled JFR settings. */
     public static final String SETTINGS_RESOURCE = "flightcheck.jfc";
 

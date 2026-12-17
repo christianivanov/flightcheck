@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -18,10 +20,30 @@ import jdk.jfr.consumer.RecordingFile;
 
 /**
  * What the first pass over a recording learns before any metric is counted: the measured window,
- * the iterations, the JVM, which events were enabled, and where each thread's allocation
- * carry-over sample is (see {@link SnapshotReader}).
+ * the iterations or test executions, the JVM, which events were enabled, which arrived without a
+ * usable timestamp, and where each thread's allocation carry-over sample is (see
+ * {@link SnapshotReader}).
  */
 final class RecordingHeader {
+
+    /**
+     * One execution of a test, from a {@code flightcheck.Test} event.
+     *
+     * @param test           the test's name, {@code OrderServiceTest.placesAnOrder}
+     * @param threadId       JFR id of the thread that ran it
+     * @param allocatedBytes bytes the test's thread allocated, measured exactly by the JUnit
+     *                       listener; negative when the JVM could not measure it
+     */
+    record TestExecution(String test, long threadId, Instant start, Instant end, long allocatedBytes) {
+
+        boolean contains(Instant instant) {
+            return !instant.isBefore(start) && !instant.isAfter(end);
+        }
+
+        Duration length() {
+            return Duration.between(start, end);
+        }
+    }
 
     /** The span of time whose events count. */
     record Window(Instant start, Instant end) {
@@ -49,6 +71,8 @@ final class RecordingHeader {
     private final Map<Long, String> eventTypeNames = new HashMap<>();
     private final Map<Long, Boolean> enabledByEventTypeId = new HashMap<>();
     private final Map<Long, Instant> firstAllocationSampleByThread = new HashMap<>();
+    private final List<TestExecution> testExecutions = new ArrayList<>();
+    private final Map<String, Instant> earliestEndByMetricEventType = new HashMap<>();
 
     private RecordingHeader() {
     }
@@ -69,8 +93,10 @@ final class RecordingHeader {
     private void accept(RecordedEvent event) {
         firstEvent = earliest(firstEvent, event.getStartTime());
         lastEvent = latest(lastEvent, event.getEndTime());
-        switch (event.getEventType().getName()) {
+        String type = event.getEventType().getName();
+        switch (type) {
             case Flightcheck.ITERATION_EVENT -> onIteration(event);
+            case Flightcheck.TEST_EVENT -> onTest(event);
             case "jdk.JVMInformation" -> {
                 jvmVersion = Objects.requireNonNullElse(event.getString("jvmVersion"), "");
                 jvmArguments = Objects.requireNonNullElse(event.getString("jvmArguments"), "");
@@ -83,7 +109,9 @@ final class RecordingHeader {
                 }
             }
             default -> {
-                // Counted in the second pass.
+                if (SnapshotReader.METRIC_EVENTS.contains(type)) {
+                    earliestEndByMetricEventType.merge(type, event.getEndTime(), RecordingHeader::earliest);
+                }
             }
         }
     }
@@ -96,6 +124,16 @@ final class RecordingHeader {
         if (scenario != null && !scenario.isBlank()) {
             scenarios.add(scenario);
         }
+    }
+
+    private void onTest(RecordedEvent event) {
+        String test = event.getString("test");
+        var thread = event.getThread();
+        if (test == null || test.isBlank() || thread == null) {
+            return;
+        }
+        testExecutions.add(new TestExecution(
+                test, thread.getId(), event.getStartTime(), event.getEndTime(), event.getLong("allocatedBytes")));
     }
 
     private void onActiveSetting(RecordedEvent event) {
@@ -127,6 +165,27 @@ final class RecordingHeader {
         return recordingStart == null ? Instant.MIN : recordingStart;
     }
 
+    /** The tests this recording ran, in no particular order; empty unless it recorded a test suite. */
+    List<TestExecution> testExecutions() {
+        return testExecutions;
+    }
+
+    /**
+     * Metric event types with an event that claims to have ended before the recording started,
+     * though the recording holds it: a time that cannot be right. Allocation samples are never
+     * untimed: one stamped before the start describes allocation from before it, and is dropped
+     * (see {@link CarryOverSamples}).
+     */
+    Set<String> untimedEventTypes() {
+        var untimed = new TreeSet<String>();
+        earliestEndByMetricEventType.forEach((type, earliestEnd) -> {
+            if (earliestEnd.isBefore(recordingStart())) {
+                untimed.add(type);
+            }
+        });
+        return untimed;
+    }
+
     long iterations() {
         return iterations;
     }
@@ -153,7 +212,7 @@ final class RecordingHeader {
      * zero. A recording without {@code jdk.ActiveSetting} says nothing, and every metric is assumed
      * measured.
      */
-    Set<MetricId> missingMetrics() {
+    Set<MetricId> notRecordedMetrics() {
         if (enabledByEventTypeId.isEmpty()) {
             return Set.of();
         }

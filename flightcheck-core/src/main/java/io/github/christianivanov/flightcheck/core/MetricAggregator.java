@@ -1,6 +1,5 @@
 package io.github.christianivanov.flightcheck.core;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -14,8 +13,9 @@ import jdk.jfr.consumer.RecordedEvent;
 import jdk.jfr.consumer.RecordedFrame;
 
 /**
- * The second pass over a recording: adds up every metric event inside the measured window,
- * globally and per application frame, then divides the totals into a {@link MetricSnapshot}.
+ * Adds up the metric events it is given, globally and per application frame, then divides the
+ * totals into a {@link MetricSnapshot}. Which events belong here is the caller's decision: those
+ * in a scenario's window ({@link SnapshotReader}) or in one test ({@link TestSuiteReader}).
  */
 final class MetricAggregator {
 
@@ -36,38 +36,20 @@ final class MetricAggregator {
     }
 
     private final AppPackages appPackages;
-    private final RecordingHeader.Window window;
-    private final Instant recordingStart;
-    private final Map<Long, Instant> carryOverSamplesToSkip;
 
     private final Map<MetricId, Double> totals = new EnumMap<>(MetricId.class);
     private final Map<MetricId, Map<FrameKey, Double>> totalsByFrame = new EnumMap<>(MetricId.class);
     private final Map<MetricId, Map<FrameKey, Map<FrameKey, Double>>> totalsByFrameAndLeaf = new EnumMap<>(MetricId.class);
     private final Map<FrameKey, Set<FrameKey>> callersByFrame = new HashMap<>();
     private long cpuSamples;
-    private long untimedEvents;
 
-    MetricAggregator(AppPackages appPackages, RecordingHeader header) {
+    MetricAggregator(AppPackages appPackages) {
         this.appPackages = appPackages;
-        this.window = header.window();
-        this.recordingStart = header.recordingStart();
-        this.carryOverSamplesToSkip = new HashMap<>(header.carryOverSamples());
     }
 
-    void accept(RecordedEvent event) {
+    /** Counts a metric event (one of {@link SnapshotReader#METRIC_EVENTS}). */
+    void add(RecordedEvent event) {
         String type = event.getEventType().getName();
-        if (!SnapshotReader.METRIC_EVENTS.contains(type) || isCarryOverSample(event)) {
-            return;
-        }
-        Instant start = event.getStartTime();
-        if (start.isBefore(recordingStart)) {
-            // An impossible timestamp: JDK 25 stamps jdk.JavaExceptionThrow with a stale time
-            // from before the recording. The event cannot be placed in the window, so it is kept.
-            untimedEvents++;
-        } else if (!window.contains(start)) {
-            return;
-        }
-
         switch (type) {
             case "jdk.ObjectAllocationSample" -> add(event, MetricId.ALLOC_BYTES, event.getLong("weight"));
             case "jdk.ExecutionSample" -> {
@@ -95,15 +77,16 @@ final class MetricAggregator {
         }
     }
 
-    long untimedEvents() {
-        return untimedEvents;
+    /** Replaces the global total of {@code metric} with one measured exactly elsewhere. */
+    void replaceTotal(MetricId metric, double total) {
+        totals.put(metric, total);
     }
 
     /** Totals divided by {@code divisor} (iterations or seconds); CPU shares divided by all samples. */
     MetricSnapshot snapshot(RecordingMeta meta, double divisor) {
         var globals = new EnumMap<MetricId, Double>(MetricId.class);
         for (MetricId metric : MetricId.values()) {
-            if (metric.hasGlobal() && !meta.missingMetrics().contains(metric)) {
+            if (metric.hasGlobal() && !meta.unmeasured().containsKey(metric)) {
                 globals.put(metric, totals.getOrDefault(metric, 0.0) / divisor);
             }
         }
@@ -193,15 +176,6 @@ final class MetricAggregator {
             }
         }
         return new StackSummary(appFrame, leaf, appCallers);
-    }
-
-    /** Whether {@code event} is its thread's carry-over sample; each one is skipped once. */
-    private boolean isCarryOverSample(RecordedEvent event) {
-        if (!event.getEventType().getName().equals("jdk.ObjectAllocationSample")) {
-            return false;
-        }
-        var thread = event.getThread();
-        return thread != null && carryOverSamplesToSkip.remove(thread.getId(), event.getStartTime());
     }
 
     /** The key with the largest value; ties go to the smallest key, so the result is stable. */

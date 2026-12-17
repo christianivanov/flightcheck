@@ -48,7 +48,7 @@ public record MetricSnapshot(
 
     /** Whether the recording had the JFR events needed for {@code metric}. */
     public boolean measures(MetricId metric) {
-        return !meta.missingMetrics().contains(metric);
+        return !meta.unmeasured().containsKey(metric);
     }
 
     private static <V> Map<MetricId, Map<FrameKey, V>> immutableByMetric(

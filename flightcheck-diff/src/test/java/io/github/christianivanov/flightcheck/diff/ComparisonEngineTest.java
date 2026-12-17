@@ -6,6 +6,7 @@ import io.github.christianivanov.flightcheck.core.FrameKey;
 import io.github.christianivanov.flightcheck.core.MetricId;
 import io.github.christianivanov.flightcheck.core.MetricSnapshot;
 import io.github.christianivanov.flightcheck.core.Normalization;
+import io.github.christianivanov.flightcheck.core.Unmeasured;
 import io.github.christianivanov.flightcheck.core.RecordingMeta;
 import io.github.christianivanov.flightcheck.diff.Finding.Kind;
 import io.github.christianivanov.flightcheck.diff.ScenarioComparison.Status;
@@ -208,6 +209,23 @@ class ComparisonEngineTest {
         assertThat(warnings).anySatisfy(w -> assertThat(w).contains("not recorded").contains("Exceptions"));
     }
 
+    @Test
+    void metricsComparedElsewhereInATestSuiteAreNotWarnedAbout() {
+        var base = runs(5, i -> new Run().unmeasured(MetricId.EXCEPTIONS, Unmeasured.NOT_PER_TEST));
+        var head = runs(5, i -> new Run().unmeasured(MetricId.EXCEPTIONS, Unmeasured.NOT_PER_TEST));
+
+        assertThat(compare(base, head).scenarios().getFirst().warnings()).isEmpty();
+    }
+
+    @Test
+    void explainsThatAllTestsTotalsGrowWithTheSuite() {
+        var base = runs(5, i -> new Run().perRun().unmeasured(MetricId.ALLOC_BYTES, Unmeasured.COMPARED_PER_TEST));
+        var head = runs(5, i -> new Run().perRun().unmeasured(MetricId.ALLOC_BYTES, Unmeasured.COMPARED_PER_TEST));
+
+        assertThat(compare(base, head).scenarios().getFirst().warnings())
+                .singleElement().asString().contains("adds tests");
+    }
+
     // ------------------------------------------------------------------ builders
 
     private Comparison compare(List<MetricSnapshot> base, List<MetricSnapshot> head) {
@@ -231,7 +249,7 @@ class ComparisonEngineTest {
         private final Map<MetricId, Map<FrameKey, Double>> frames = new EnumMap<>(MetricId.class);
         private final Map<MetricId, Map<FrameKey, FrameKey>> leaves = new EnumMap<>(MetricId.class);
         private final Map<FrameKey, Set<FrameKey>> callers = new HashMap<>();
-        private final Set<MetricId> missing = new TreeSet<>();
+        private final Map<MetricId, Unmeasured> unmeasured = new EnumMap<>(MetricId.class);
         private Normalization normalization = Normalization.PER_ITERATION;
 
         Run global(MetricId metric, double value) {
@@ -259,16 +277,25 @@ class ComparisonEngineTest {
             return this;
         }
 
+        Run perRun() {
+            normalization = Normalization.PER_RUN;
+            return this;
+        }
+
         Run missing(MetricId metric) {
-            missing.add(metric);
+            return unmeasured(metric, Unmeasured.NOT_RECORDED);
+        }
+
+        Run unmeasured(MetricId metric, Unmeasured reason) {
+            unmeasured.put(metric, reason);
             return this;
         }
 
         MetricSnapshot build() {
             var meta = new RecordingMeta(Path.of("run.jfr"), new TreeSet<>(Set.of(SCENARIO)), 1000, Duration.ofSeconds(5),
-                    normalization, "21", "", missing, 0);
+                    normalization, "21", "", unmeasured, 0);
             for (MetricId metric : MetricId.values()) {
-                if (metric.hasGlobal() && !missing.contains(metric)) {
+                if (metric.hasGlobal() && !unmeasured.containsKey(metric)) {
                     globals.putIfAbsent(metric, 0.0);
                 }
             }
