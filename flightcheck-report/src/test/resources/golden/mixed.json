@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "tool": {
+    "name": "flightcheck",
+    "version": "0.1.0"
+  },
+  "verdict": "FAIL",
+  "worstSeverity": "CRITICAL",
+  "sides": {
+    "base": "main",
+    "head": "PR #42"
+  },
+  "jvm": "OpenJDK 64-Bit Server VM (21.0.5+11-LTS)",
+  "config": {
+    "alpha": 0.05,
+    "minRuns": 4
+  },
+  "scenarios": [
+    {
+      "name": "FixtureDetailScenario.detail",
+      "status": "COMPARED",
+      "baseRuns": 5,
+      "headRuns": 5,
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "name": "OddsUpdateScenario.update",
+      "status": "INSUFFICIENT_DATA",
+      "baseRuns": 2,
+      "headRuns": 5,
+      "warnings": ["needs at least 3 runs per side, has 2 base and 5 head"],
+      "findings": []
+    },
+    {
+      "name": "SettlementScenario.settle",
+      "status": "ADDED",
+      "baseRuns": 0,
+      "headRuns": 5,
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "name": "UpcomingFixturesScenario.listUpcoming",
+      "status": "COMPARED",
+      "baseRuns": 5,
+      "headRuns": 5,
+      "warnings": [],
+      "findings": [
+        {
+          "id": "F1",
+          "kind": "REGRESSION",
+          "severity": "CRITICAL",
+          "metric": "SOCKET_OPS",
+          "metricLabel": "Socket ops",
+          "unit": "COUNT",
+          "reliability": "HIGH",
+          "frame": null,
+          "leaf": null,
+          "callers": [],
+          "base": {
+            "median": 4,
+            "values": [4, 4, 4, 4, 4]
+          },
+          "head": {
+            "median": 42,
+            "values": [42, 42, 42, 42, 42]
+          },
+          "absoluteDelta": 38,
+          "relativeDelta": 9.5,
+          "pValue": 0.007936507937,
+          "qValue": 0.0238095238
+        },
+        {
+          "id": "F2",
+          "kind": "REGRESSION",
+          "severity": "CRITICAL",
+          "metric": "SOCKET_OPS",
+          "metricLabel": "Socket ops",
+          "unit": "COUNT",
+          "reliability": "HIGH",
+          "frame": {
+            "class": "com.acme.fixtures.FixtureRepository",
+            "method": "findUpcoming",
+            "descriptor": "(Ljava/lang/String;)Ljava/util/List;",
+            "display": "FixtureRepository.findUpcoming"
+          },
+          "leaf": {
+            "class": "sun.nio.ch.NioSocketImpl",
+            "method": "write",
+            "descriptor": "([BII)V",
+            "display": "NioSocketImpl.write"
+          },
+          "callers": [
+            {
+              "class": "com.acme.fixtures.FixtureController",
+              "method": "upcoming",
+              "descriptor": "(Ljava/lang/String;)Ljava/util/List;",
+              "display": "FixtureController.upcoming"
+            }
+          ],
+          "base": {
+            "median": 2,
+            "values": [2, 2, 2, 2, 2]
+          },
+          "head": {
+            "median": 40,
+            "values": [40, 40, 40, 40, 40]
+          },
+          "absoluteDelta": 38,
+          "relativeDelta": 19,
+          "pValue": 0.007936507937,
+          "qValue": 0.0238095238
+        },
+        {
+          "id": "F3",
+          "kind": "REGRESSION",
+          "severity": "WARNING",
+          "metric": "ALLOC_BYTES",
+          "metricLabel": "Allocated",
+          "unit": "BYTES",
+          "reliability": "HIGH",
+          "frame": {
+            "class": "com.acme.fixtures.OddsMapper",
+            "method": "toDto",
+            "descriptor": "(Lcom/acme/fixtures/Odds;)Lcom/acme/fixtures/OddsDto;",
+            "display": "OddsMapper.toDto"
+          },
+          "leaf": {
+            "class": "java.lang.StringBuilder",
+            "method": "append",
+            "descriptor": "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+            "display": "StringBuilder.append"
+          },
+          "callers": [
+            {
+              "class": "com.acme.fixtures.FixtureController",
+              "method": "upcoming",
+              "descriptor": "(Ljava/lang/String;)Ljava/util/List;",
+              "display": "FixtureController.upcoming"
+            }
+          ],
+          "base": {
+            "median": 20480,
+            "values": [20480, 20700, 20100, 20900, 20400]
+          },
+          "head": {
+            "median": 24700,
+            "values": [24600, 24800, 24500, 25100, 24700]
+          },
+          "absoluteDelta": 4220,
+          "relativeDelta": 0.2060546875,
+          "pValue": 0.007936507937,
+          "qValue": 0.0238095238
+        },
+        {
+          "id": "F4",
+          "kind": "IMPROVEMENT",
+          "severity": "INFO",
+          "metric": "EXCEPTIONS",
+          "metricLabel": "Exceptions",
+          "unit": "COUNT",
+          "reliability": "HIGH",
+          "frame": null,
+          "leaf": null,
+          "callers": [],
+          "base": {
+            "median": 2,
+            "values": [2, 2, 2, 2, 2]
+          },
+          "head": {
+            "median": 0,
+            "values": [0, 0, 0, 0, 0]
+          },
+          "absoluteDelta": -2,
+          "relativeDelta": -1,
+          "pValue": 0.007936507937,
+          "qValue": 0.0238095238
+        }
+      ]
+    }
+  ]
+}

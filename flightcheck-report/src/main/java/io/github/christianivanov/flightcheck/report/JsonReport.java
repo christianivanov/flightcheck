@@ -1,0 +1,91 @@
+package io.github.christianivanov.flightcheck.report;
+
+import io.github.christianivanov.flightcheck.core.FrameKey;
+import io.github.christianivanov.flightcheck.diff.Comparison;
+import io.github.christianivanov.flightcheck.diff.Finding;
+import io.github.christianivanov.flightcheck.diff.ScenarioComparison;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Renders a comparison as JSON for tools and for the LLM step. The layout is versioned by
+ * {@code schemaVersion}; fields are only ever added within a version.
+ */
+public final class JsonReport {
+
+    public static final int SCHEMA_VERSION = 1;
+
+    private JsonReport() {
+    }
+
+    public static String render(Comparison comparison, ReportContext context) {
+        var root = new LinkedHashMap<String, Object>();
+        root.put("schemaVersion", SCHEMA_VERSION);
+        var tool = new LinkedHashMap<String, Object>();
+        tool.put("name", "flightcheck");
+        tool.put("version", context.toolVersion());
+        root.put("tool", tool);
+        root.put("verdict", Verdict.of(comparison));
+        root.put("worstSeverity", comparison.worstSeverity().map(Enum::name).orElse(null));
+        var sides = new LinkedHashMap<String, Object>();
+        sides.put("base", context.baseLabel());
+        sides.put("head", context.headLabel());
+        root.put("sides", sides);
+        root.put("jvm", context.jvm());
+        var config = new LinkedHashMap<String, Object>();
+        config.put("alpha", comparison.config().alpha());
+        config.put("minRuns", comparison.config().minRuns());
+        root.put("config", config);
+        root.put("scenarios", comparison.scenarios().stream().map(s -> scenario(s, comparison)).toList());
+        return Json.write(root);
+    }
+
+    private static Map<String, Object> scenario(ScenarioComparison scenario, Comparison comparison) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("name", scenario.scenario());
+        map.put("status", scenario.status());
+        map.put("baseRuns", scenario.baseRuns());
+        map.put("headRuns", scenario.headRuns());
+        map.put("warnings", scenario.warnings());
+        map.put("findings", scenario.findings().stream().map(f -> finding(f, comparison)).toList());
+        return map;
+    }
+
+    private static Map<String, Object> finding(Finding f, Comparison comparison) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("id", f.id());
+        map.put("kind", f.kind());
+        map.put("severity", f.severity());
+        map.put("metric", f.metric());
+        map.put("metricLabel", f.metric().label());
+        map.put("unit", f.metric().unit());
+        map.put("reliability", comparison.config().threshold(f.metric()).reliability());
+        map.put("frame", f.frame().map(JsonReport::frame).orElse(null));
+        map.put("leaf", f.leaf().map(JsonReport::frame).orElse(null));
+        map.put("callers", f.callers().stream().sorted().map(JsonReport::frame).toList());
+        map.put("base", side(f.baseMedian(), f.baseValues()));
+        map.put("head", side(f.headMedian(), f.headValues()));
+        map.put("absoluteDelta", f.absoluteDelta());
+        map.put("relativeDelta", Double.isInfinite(f.relativeDelta()) ? null : f.relativeDelta());
+        map.put("pValue", f.pValue());
+        map.put("qValue", f.qValue());
+        return map;
+    }
+
+    private static Map<String, Object> side(double median, List<Double> values) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("median", median);
+        map.put("values", values);
+        return map;
+    }
+
+    private static Map<String, Object> frame(FrameKey frame) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("class", frame.className());
+        map.put("method", frame.methodName());
+        map.put("descriptor", frame.descriptor());
+        map.put("display", frame.displayName());
+        return map;
+    }
+}
