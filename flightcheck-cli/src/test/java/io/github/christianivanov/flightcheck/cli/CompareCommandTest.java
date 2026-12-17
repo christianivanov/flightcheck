@@ -29,7 +29,7 @@ class CompareCommandTest {
                 "--head", tmp.resolve("head").toString(), "--app-packages", APP,
                 "--base-label", "main", "--head-label", "PR #7");
 
-        assertThat(result.exitCode()).isEqualTo(ExitCode.REGRESSION);
+        assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
         assertThat(result.out())
                 .contains("## ❌ flightcheck")
                 .contains("### ❌ `" + SCENARIO + "`")
@@ -62,7 +62,7 @@ class CompareCommandTest {
                 "--head", tmp.resolve("head").toString(), "--app-packages", APP,
                 "--git-diff", diff.toString(), "--repo", repo.toString());
 
-        assertThat(result.exitCode()).isEqualTo(ExitCode.REGRESSION);
+        assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
         assertThat(result.out())
                 .contains("| Confidence | Attribution |")
                 .contains("| high | changed here |")
