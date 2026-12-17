@@ -2,76 +2,82 @@
 
 # flightcheck
 
-**A bot that tells you, in your pull request, that you just made your service slower:<br>where, by how much, and why.**
+### Your pull request just made the service slower.<br>flightcheck tells you where, by how much, and why, before you merge.
 
 [![CI](https://github.com/christianivanov/flightcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/christianivanov/flightcheck/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-![Java](https://img.shields.io/badge/Java-21%2B-orange.svg)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-e76f00.svg?logo=openjdk&logoColor=white)
+![JDK Flight Recorder](https://img.shields.io/badge/built%20on-JDK%20Flight%20Recorder-555.svg)
 ![Status](https://img.shields.io/badge/status-early%20development-yellow.svg)
+
+[How it works](#how-it-works) · [Writing a scenario](#writing-a-scenario) · [Measured, not assumed](#measured-not-assumed) · [Roadmap](#roadmap)
 
 </div>
 
-flightcheck records your performance scenarios with **JDK Flight Recorder** on `main` and on the
-pull request, compares both sides with proper statistics, points at the **changed lines** that
-caused each regression, and posts a single, readable comment on the PR. It can fail the build.
+<br>
+
+flightcheck runs your performance scenarios under **JDK Flight Recorder** on `main` and on the
+pull request, compares both sides with real statistics, traces each regression to the
+**methods the PR changed**, and posts one readable comment on the PR. It can fail the build.
+
+<p align="center">
+  <img src="assets/pipeline.svg" width="100%" alt="flightcheck pipeline: 01 Record, JUnit scenarios recorded with JFR, main and PR interleaved N times in fresh JVMs. 02 Measure, metrics per iteration on your own code. 03 Compare, Mann-Whitney U with Benjamini-Hochberg correction and thresholds. 04 Attribute, findings mapped to the methods changed in the git diff. 05 Report, PR comment, JSON and an exit code that gates the merge. An optional LLM step explains findings but never computes them.">
+</p>
 
 > [!NOTE]
-> flightcheck is under active development. The scenario API and the PR comment below show the
-> design this project is building towards; see the [roadmap](#roadmap) for what works today.
+> **Early development.** Recording and measurement work today (see the [roadmap](#roadmap)).
+> The PR comment further down shows the output this project is building towards.
 
 ## Why
 
-Most JVM performance tooling (JMC, async-profiler, thread dump analyzers, profiler MCP servers)
-helps you diagnose an application that is **already** slow. By then the change that caused it is
-merged, deployed, and buried under fifty other commits.
+Profilers, JMC, thread dump analyzers and the new wave of profiler MCP servers all help you
+diagnose an application that is **already slow**. By then the change that caused it has been
+merged, deployed and buried under fifty other commits.
 
-flightcheck works **before the merge**, and asks one question: *does this pull request make things
-worse, and where?*
+flightcheck moves the question to the one moment it is cheap to answer: **the pull request**.
 
-It avoids the usual trap of CI benchmarking. Response times on shared CI runners are noisy, so
-flightcheck relies on metrics that barely move between identical runs:
+| | Runs before merge | Compares two builds | Points at the changed code | Explains the cause |
+|---|:---:|:---:|:---:|:---:|
+| JMC, async-profiler, IDE profilers | | | | |
+| Profiler and JFR MCP servers | | | | ✓ |
+| JMH | ✓ | by hand | | |
+| [JfrUnit](https://github.com/moditect/jfrunit) | ✓ | | | |
+| **flightcheck** | **✓** | **✓** | **✓** | **✓** |
 
-| Signal | JFR source | Why it is trustworthy |
+### Counts, not stopwatches
+
+Response times on shared CI runners are noise. flightcheck bets on metrics that barely move
+between two identical runs, and that a code change moves for real:
+
+| Signal | From JFR | Catches |
 |---|---|---|
-| Bytes allocated per iteration | `jdk.ObjectAllocationSample` | Driven by code, not by the machine |
-| Socket and file operations per iteration | `jdk.SocketRead/Write`, `jdk.FileRead/Write` | An N+1 query shows up as a count |
-| Exceptions thrown | `jdk.JavaExceptionThrow`, `jdk.ExceptionStatistics` | Exact counts |
-| Lock contention | `jdk.JavaMonitorEnter/Wait`, `jdk.ThreadPark` | Large shifts survive noise |
-| Virtual thread pinning | `jdk.VirtualThreadPinned` | Exact counts |
-| CPU share per method | `jdk.ExecutionSample` | Low weight: reported, rarely decisive |
+| **Bytes allocated** per iteration | `jdk.ObjectAllocationSample` | boxing, string building, needless copies |
+| **Socket and file operations** per iteration | `jdk.SocketRead/Write`, `jdk.FileRead/Write` | N+1 queries, chatty clients |
+| **Exceptions** thrown | `jdk.JavaExceptionThrow` | exceptions as control flow |
+| **Lock contention** | `jdk.JavaMonitorEnter/Wait`, `jdk.ThreadPark` | a new `synchronized` on a hot path |
+| **Virtual thread pinning** | `jdk.VirtualThreadPinned` | blocking while pinned to a carrier |
+| CPU share per method | `jdk.ExecutionSample` | hot loops; low weight, noisy by nature |
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A["main: N recordings"] --> C["core<br/>JFR to metrics<br/>per iteration"]
-  B["PR: N recordings"] --> C
-  C --> D["diff<br/>Mann-Whitney U<br/>+ thresholds"]
-  G["git diff"] --> E["attrib<br/>findings to<br/>changed methods"]
-  D --> E
-  E --> F["explain<br/>optional LLM"]
-  E --> R["report<br/>PR comment, JSON,<br/>exit code"]
-  F --> R
-```
-
-1. **Record.** Your scenarios run N times per side, each run in a fresh JVM, interleaved
-   `main / PR / main / PR` on the same runner so machine noise hits both sides equally. Warm-up
-   happens before recording starts.
-2. **Normalize.** Every metric is expressed **per iteration** of the scenario, and attributed to
-   the top-most stack frame that belongs to *your* code: `OrderMapper.toDto`, not
-   `java.util.Arrays.copyOf`.
-3. **Compare.** A non-parametric test (Mann-Whitney U) with multiple-comparison correction, plus
-   a minimum relative change and an absolute floor. A finding needs all three, so "+300% of
-   2 bytes" never pages anyone.
-4. **Attribute.** The git diff and the parsed Java sources tell whether the regressing method was
-   changed directly, is called more often by changed code, or is unrelated to the PR.
-5. **Explain (optional).** An LLM reads the computed findings and the relevant code hunks, never
-   the raw recording, and writes a likely cause and a suggested fix. Every reference it makes is
-   checked against the input; every number in the report comes from the deterministic engine.
+1. **Record.** Each scenario runs N times per side, every run in a **fresh JVM**, interleaved
+   `main → PR → main → PR` on the same runner so machine noise lands on both sides alike.
+   Warm-up iterations run before the recording starts.
+2. **Measure.** Every metric is divided by the number of iterations, and attributed to the
+   first stack frame that belongs to **your** code: `OrderMapper.toDto`, not `Arrays.copyOf`.
+3. **Compare.** Mann–Whitney U, a non-parametric test, with Benjamini–Hochberg correction across
+   frames. A finding needs a significant p-value, a relative change above the metric's
+   threshold **and** an absolute floor, so "+300 % of 2 bytes" never pages anyone.
+4. **Attribute.** The git diff and the parsed Java sources say whether the regressing method was
+   changed directly, is called more often by a changed caller, or has nothing to do with the PR.
+5. **Report.** One PR comment, edited in place on every push, plus JSON and an exit code.
+6. **Explain (optional).** An LLM reads the computed findings and the relevant code hunks, never
+   the raw recording, and suggests a cause and a fix. Every reference it makes is checked
+   against its input, and every number in the report comes from the deterministic engine.
 
 ## Writing a scenario
 
-A scenario is a JUnit 5 test. This is all you write:
+A scenario is a JUnit test. This is the whole thing:
 
 ```java
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -87,51 +93,73 @@ class UpcomingFixturesScenario {
 }
 ```
 
-Scenarios are tagged so they stay out of your regular `mvn test`, and run only when flightcheck
-asks for them.
+Scenarios carry the JUnit tag `flightcheck`, so they stay out of your regular `mvn test` and run
+only when flightcheck asks for them. Outside JUnit (a load script, a `main` method), mark the
+iterations yourself:
 
-## What lands in the pull request
+```java
+try (var it = Flightcheck.iteration("upcoming-fixtures")) {
+    client.get("/fixtures/upcoming");
+}
+```
 
-An illustrative mock-up of the comment flightcheck is designed to post:
+## What lands in your pull request
 
-> ### ❌ flightcheck: 1 critical regression
+*Design target, not yet real output:*
+
+> ### ❌ flightcheck · 1 critical regression
 >
-> **Scenario `UpcomingFixturesScenario`**
+> **`UpcomingFixturesScenario.listUpcomingFixtures`**
 >
-> | | Method | Metric | main → PR | Δ | Attribution |
-> |---|---|---|---|---|---|
-> | F1 | `FixtureRepository.findUpcoming` | Socket ops / iteration | 2 → 21 | +950% | direct |
+> | | Method | Metric | main → PR | Δ | Confidence | Attribution |
+> |---|---|---|---|---|---|---|
+> | **F1** | `FixtureRepository.findUpcoming` | Socket ops / iteration | 2 → 21 | **+950 %** | high | changed in this PR |
 >
-> <details><summary>F1: likely cause and suggested fix</summary>
+> <details><summary><b>F1</b> · likely cause and suggested fix</summary>
 >
-> Odds are now loaded lazily for each fixture inside the loop, which turns one query into
-> one query per fixture (N+1). Fetch them in the original query with a join fetch.
+> Odds are now loaded lazily for each fixture inside the loop, which turns one query into one
+> query per fixture (N+1). Fetch them in the original query with a join fetch.
 >
 > </details>
 >
-> <sub>5 runs per side · JDK 21 · methodology</sub>
+> <sub>5 runs per side · Temurin 21 · numbers computed by flightcheck, explanation by an LLM</sub>
+
+## Measured, not assumed
+
+flightcheck is only useful if its numbers are right, so every metric is checked against ground
+truth on real JDKs. Building the measurement layer already turned up three traps that would
+silently corrupt a naive JFR diff:
+
+| Trap | What happens | What flightcheck does |
+|---|---|---|
+| **Allocation carry-over** | The first allocation sample of each thread is weighted with *everything* the thread allocated before the recording began: warm-up, earlier work, start-up. We measured single samples of 690 MB. | Drops that one sample per thread. |
+| **Throttled allocation sampling** | A throttled-away sample loses its weight. Even at 1000/s, more generous than the JDK's own `default.jfc` (150/s) and `profile.jfc` (300/s), totals came out 22–44 % low. | Records unthrottled: the JVM still samples at most once per TLAB. Estimates land within **1 %** of `ThreadMXBean`'s exact count, on JDK 21 and 25. |
+| **Stale exception timestamps on JDK 25** | Every `jdk.JavaExceptionThrow` carries the same timestamp from before the recording started, so any time-window filter drops all exceptions. | Detects events stamped before the recording and counts them, saying so in the snapshot. |
+
+CI builds and tests on Temurin 21 and 25.
 
 ## Roadmap
 
-- [x] **M0** Multi-module Maven build, CI, license
-- [ ] **M1** `flightcheck-api` iteration event, JFR configuration, JFR → metric snapshot, `snapshot` command
-- [ ] **M2** JUnit 5 scenario extension (`@FlightcheckScenario`)
-- [ ] **M3** Statistical comparison, thresholds and severities
-- [ ] **M4** Markdown and JSON report, `compare` command, exit codes
-- [ ] **M5** Attribution to changed methods (git diff + JavaParser)
-- [ ] **M6** Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
-- [ ] **M7** `run` command and GitHub Action with a single, updated PR comment
-- [ ] **M8** Demo Spring Boot app with deliberately bad (and one clean) pull requests
+- [x] **M0** · Multi-module Maven build, CI on JDK 21 and 25
+- [x] **M1** · Iteration marker event, tuned JFR settings, JFR → per-iteration metrics, `flightcheck snapshot`
+- [ ] **M2** · JUnit extension: `@FlightcheckScenario`, `@ScenarioStep`
+- [ ] **M3** · Statistical comparison, thresholds and severities
+- [ ] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
+- [ ] **M5** · Attribution to changed methods (git diff + JavaParser)
+- [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
+- [ ] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
+- [ ] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
 
-Later: a zero-configuration mode that compares your existing test suite test by test, Maven and
-Gradle plugins, and JDBC-level events.
+**Later:** zero-configuration mode that compares your existing test suite test by test, Maven and
+Gradle plugins, JDBC-level query events.
 
-## Building
+## Try it
 
-Requires JDK 21 or newer. The Maven wrapper is included.
+Requires JDK 21 or newer; the Maven wrapper is included.
 
 ```bash
 ./mvnw verify
+java -jar flightcheck-cli/target/flightcheck.jar snapshot recording.jfr --app-packages com.acme
 ```
 
 ## License
