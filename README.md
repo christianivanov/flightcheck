@@ -21,11 +21,12 @@ pull request, compares both sides with real statistics, traces each regression t
 **methods the PR changed**, and posts one readable comment on the PR. It can fail the build.
 
 <p align="center">
-  <img src="assets/pipeline.svg" width="100%" alt="flightcheck pipeline: 01 Record, JUnit scenarios recorded with JFR, main and PR interleaved N times in fresh JVMs. 02 Measure, metrics per iteration on your own code. 03 Compare, Mann-Whitney U with Benjamini-Hochberg correction and thresholds. 04 Attribute, findings mapped to the methods changed in the git diff. 05 Report, PR comment, JSON and an exit code that gates the merge. An optional LLM step explains findings but never computes them.">
+  <img src="assets/pipeline.svg" width="100%" alt="flightcheck pipeline: 01 Record, your JUnit tests recorded with JFR, main and PR interleaved N times in fresh JVMs. 02 Measure, metrics per iteration on your own code. 03 Compare, Mann-Whitney U with Benjamini-Hochberg correction and thresholds. 04 Attribute, findings mapped to the methods changed in the git diff. 05 Report, PR comment, JSON and an exit code that gates the merge. An optional LLM step explains findings but never computes them.">
 </p>
 
 > [!NOTE]
-> **Early development.** Scenarios, recording and measurement work today (see the [roadmap](#roadmap)).
+> **Early development.** Recording your existing tests, comparison, attribution and the report work
+> today; `flightcheck run` and the GitHub Action are next (see the [roadmap](#roadmap)).
 > The PR comment further down shows the output this project is building towards.
 
 ## Why
@@ -60,10 +61,10 @@ between two identical runs, and that a code change moves for real:
 
 ## How it works
 
-1. **Record.** Each scenario runs N times per side, every run in a **fresh JVM**, interleaved
-   `main → PR → main → PR` on the same runner so machine noise lands on both sides alike.
-   Warm-up iterations run before the recording starts.
-2. **Measure.** Every metric is divided by the number of iterations, and attributed to the
+1. **Record.** Your test suite runs N times per side, every run in a **fresh JVM**, interleaved
+   `main → PR → main → PR` on the same runner so machine noise lands on both sides alike. Every
+   test is compared on its own; dedicated scenarios add warm-up and thousands of iterations.
+2. **Measure.** Every metric is divided by the number of executions, and attributed to the
    first stack frame that belongs to **your** code: `OrderMapper.toDto`, not `Arrays.copyOf`.
 3. **Compare.** A change must first be *material*: above the metric's relative threshold and
    absolute floor, so "+300 % of 2 bytes" never pages anyone (counts also have an absolute
@@ -80,9 +81,49 @@ between two identical runs, and that a code change moves for real:
    the raw recording, and suggests a cause and a fix. Every reference it makes is checked
    against its input, and every number in the report comes from the deterministic engine.
 
+## Your tests, unchanged
+
+Nobody writes new tests to try a tool. flightcheck records the ones you already have: add one
+test dependency and nothing else, no annotation, no base class, no code.
+
+```xml
+<dependency>
+  <groupId>io.github.christianivanov.flightcheck</groupId>
+  <artifactId>flightcheck-junit</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <scope>test</scope>
+</dependency>
+```
+
+JUnit loads flightcheck's listener by itself. It stays idle in a normal `mvn test`; when a side is
+given (`FLIGHTCHECK_LABEL=base`, as `flightcheck run` will do), the whole test run is recorded
+once, with a marker around each test, and every test becomes a scenario of its own:
+
+> ### ❌ `CheckoutServiceTest.validatesCouponCodes`
+>
+> | | Where | Metric per iteration | main → PR | Change | Severity | Confidence |
+> |---|---|---|---|---|---|---|
+> | **F1** | _whole scenario_ | Exceptions | 0 → 600 | **new** | 🔴 critical | high |
+> | **F2** | `CouponValidator.validate` | Exceptions | 0 → 600 | **new** | 🔴 critical | high |
+
+What makes that work on tests that run once rather than thousands of times:
+
+- **Counts are exact per test.** A query, a file write or an exception is the same number on
+  every run, however busy the runner. Allocation per test comes from the JVM's exact per-thread
+  counter, not from samples, which only arrive about once per TLAB.
+- **Work between tests is left out:** class set-up, a Spring context starting, JUnit itself.
+  The first test in a JVM still pays for loading classes; both sides pay the same.
+- **Parallel tests** are told apart by thread.
+- **On JDK 25 and 26 exceptions cannot be placed in a test** (see [Measured, not
+  assumed](#measured-not-assumed)). They are compared across the whole run instead, method by
+  method, under `all tests`.
+
+Time and CPU are recorded too, but a single execution of a test is no benchmark: for a hot path
+that deserves a real measurement, write a scenario.
+
 ## Writing a scenario
 
-A scenario is a JUnit test. This is the whole thing:
+A scenario is a JUnit test that runs one step many times. This is the whole thing:
 
 ```java
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -181,14 +222,15 @@ try (var it = Flightcheck.iteration("upcoming-fixtures")) {
 ## Measured, not assumed
 
 flightcheck is only useful if its numbers are right, so every metric is checked against ground
-truth on real JDKs. Building the measurement layer already turned up three traps that would
-silently corrupt a naive JFR diff:
+truth on real JDKs. Building the measurement layer has turned up four traps that would silently
+corrupt a naive JFR diff:
 
 | Trap | What happens | What flightcheck does |
 |---|---|---|
 | **Allocation carry-over** | The first allocation sample of each thread is weighted with *everything* the thread allocated before the recording began: warm-up, earlier work, start-up. We measured single samples of 690 MB. | Drops that one sample per thread. |
 | **Throttled allocation sampling** | A throttled-away sample loses its weight. Even at 1000/s, more generous than the JDK's own `default.jfc` (150/s) and `profile.jfc` (300/s), totals came out 22–44 % low. | Records unthrottled: the JVM still samples at most once per TLAB. Estimates land within **1 %** of `ThreadMXBean`'s exact count, on JDK 21 and 25. |
-| **Stale exception timestamps on JDK 25** | Every `jdk.JavaExceptionThrow` carries the same timestamp from before the recording started, so any time-window filter drops all exceptions. | Detects events stamped before the recording and counts them, saying so in the snapshot. |
+| **Stale exception timestamps on JDK 25 and 26** | Every `jdk.JavaExceptionThrow` carries the same timestamp from before the recording started, so any time-window filter drops all exceptions, and no exception can be placed in a test. Setting the event's new `throttle` does not help; neither does the end time. | Detects events stamped before the recording. A scenario counts them, saying so in the snapshot; a test suite compares them across the whole run, method by method. |
+| **Stale allocation samples** | The first recording in a JVM can hold allocation samples stamped before it started, weighted with allocation from before it. | Drops them, like the carry-over sample. |
 
 CI builds and tests on Temurin 21 and 25.
 
@@ -200,12 +242,12 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M3** · Statistical comparison: exact Mann–Whitney U (ties included), Benjamini–Hochberg, thresholds, severities
 - [x] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
 - [x] **M5** · Attribution to changed methods (git diff + JavaParser): direct, via a changed caller, or unrelated
+- [x] **Existing tests** · Zero-change recording of a whole test suite, compared test by test
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
 - [ ] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
 - [ ] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
 
-**Later:** zero-configuration mode that compares your existing test suite test by test, Maven and
-Gradle plugins, JDBC-level query events.
+**Later:** fewer runs for counts that never vary, Maven and Gradle plugins, JDBC-level query events.
 
 ## Try it
 
@@ -214,9 +256,10 @@ Requires JDK 21 or newer; the Maven wrapper is included.
 ```bash
 ./mvnw verify                                   # builds flightcheck-cli/target/flightcheck.jar
 
-# Record each side (4+ runs; 5 recommended), then compare:
-FLIGHTCHECK_LABEL=base FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on main, runs 1..5
-FLIGHTCHECK_LABEL=head FLIGHTCHECK_RUN=1 ./mvnw test -Pflightcheck   # on your branch, runs 1..5
+# In your project, with flightcheck-junit as a test dependency, record each side
+# (4+ runs; 6 recommended), then compare:
+FLIGHTCHECK_LABEL=base FLIGHTCHECK_RUN=1 ./mvnw test   # on main, runs 1..6
+FLIGHTCHECK_LABEL=head FLIGHTCHECK_RUN=1 ./mvnw test   # on your branch, runs 1..6
 
 git diff main...my-branch > pr.diff
 java -jar flightcheck.jar compare \

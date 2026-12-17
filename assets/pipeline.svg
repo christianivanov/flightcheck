@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="390" viewBox="0 0 980 390" role="img" aria-labelledby="title desc">
   <title id="title">How flightcheck works</title>
-  <desc id="desc">Five stages. Record: JUnit scenarios recorded with JFR, main and the pull request interleaved, a fresh JVM per run. Measure: metrics per iteration, attributed to your own frames. Compare: Mann-Whitney U with Benjamini-Hochberg correction and thresholds. Attribute: findings mapped to the methods the git diff changed. Report: a PR comment, JSON and an exit code. An optional LLM step between Attribute and Report explains findings but never computes them.</desc>
+  <desc id="desc">Five stages. Record: your JUnit tests recorded with JFR, main and the pull request interleaved, a fresh JVM per run. Measure: metrics per iteration, attributed to your own frames. Compare: Mann-Whitney U with Benjamini-Hochberg correction and thresholds. Attribute: findings mapped to the methods the git diff changed. Report: a PR comment, JSON and an exit code. An optional LLM step between Attribute and Report explains findings but never computes them.</desc>
   <style>
     .card   { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.2; }
     .llm    { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 5 4; }
@@ -55,7 +55,7 @@
     <rect class="card" x="20" y="128" width="160" height="108" rx="12"/>
     <text class="step" x="36" y="152">01</text>
     <text class="title" x="36" y="176">Record</text>
-    <text class="sub" x="36" y="198">JUnit scenarios + JFR</text>
+    <text class="sub" x="36" y="198">Your JUnit tests + JFR</text>
     <text class="sub" x="36" y="216">warm-up left out</text>
   </g>
   <g>
