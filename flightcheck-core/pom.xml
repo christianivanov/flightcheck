@@ -12,4 +12,12 @@
 
     <artifactId>flightcheck-core</artifactId>
     <description>Turns a JFR recording into a normalized metric snapshot. JDK only.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
 </project>
