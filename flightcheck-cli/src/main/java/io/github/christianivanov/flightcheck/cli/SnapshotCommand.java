@@ -61,7 +61,7 @@ final class SnapshotCommand implements Callable<Integer> {
         row(out, "scenario", meta.scenarios().isEmpty() ? "(no iteration markers)" : String.join(", ", meta.scenarios()));
         row(out, "iterations", perIteration ? Long.toString(meta.iterations()) : "none: values are per second");
         row(out, "measured", String.format(Locale.ROOT, "%.2f s", meta.measured().toMillis() / 1000.0));
-        row(out, "jvm", meta.jvmVersion().isEmpty() ? "unknown" : shortJvm(meta.jvmVersion()));
+        row(out, "jvm", meta.jvmVersion().isEmpty() ? "unknown" : Jvm.shortName(meta.jvmVersion()));
         if (meta.untimedEvents() > 0) {
             row(out, "note", meta.untimedEvents() + " events had timestamps before the recording and were counted as measured");
         }
@@ -105,12 +105,6 @@ final class SnapshotCommand implements Callable<Integer> {
 
     private static String leafSuffix(FrameKey frame, FrameKey leaf) {
         return leaf == null || leaf.equals(frame) ? "" : "  (in " + leaf.displayName() + ")";
-    }
-
-    /** {@code OpenJDK 64-Bit Server VM (21.0.5+11-LTS) for linux-amd64 ...} to its first part. */
-    private static String shortJvm(String version) {
-        int details = version.indexOf(" for ");
-        return details > 0 ? version.substring(0, details) : version;
     }
 
         private static void row(PrintWriter out, String key, String value) {

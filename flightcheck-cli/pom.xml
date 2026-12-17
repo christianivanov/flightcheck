@@ -16,7 +16,12 @@
     <dependencies>
         <dependency>
             <groupId>io.github.christianivanov.flightcheck</groupId>
-            <artifactId>flightcheck-core</artifactId>
+            <artifactId>flightcheck-report</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- Command line parsing, help and completion; the spec's choice for the CLI. -->

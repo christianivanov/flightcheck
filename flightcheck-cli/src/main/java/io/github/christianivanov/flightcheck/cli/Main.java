@@ -1,5 +1,6 @@
 package io.github.christianivanov.flightcheck.cli;
 
+import io.github.christianivanov.flightcheck.report.ExitCode;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
@@ -9,7 +10,14 @@ import picocli.CommandLine.Command;
         mixinStandardHelpOptions = true,
         versionProvider = Main.Version.class,
         description = "Catches performance regressions in Java pull requests, using JDK Flight Recorder.",
-        subcommands = {SnapshotCommand.class, CommandLine.HelpCommand.class})
+        subcommands = {CompareCommand.class, SnapshotCommand.class, CommandLine.HelpCommand.class},
+        exitCodeListHeading = "%nExit codes:%n",
+        exitCodeList = {
+            "0:No regression at or above --fail-on.",
+            "1:A regression at or above --fail-on.",
+            "2:Invalid usage.",
+            "3:Some scenario had too few runs to compare.",
+            "4:Unexpected error, such as an unreadable recording."})
 public final class Main {
 
     /** Exit code for invalid usage; picocli's default, documented in the README. */
@@ -20,14 +28,25 @@ public final class Main {
     }
 
     static CommandLine commandLine() {
-        return new CommandLine(new Main()).setCaseInsensitiveEnumValuesAllowed(true);
+        return new CommandLine(new Main())
+                .setCaseInsensitiveEnumValuesAllowed(true)
+                .setExecutionExceptionHandler((exception, commandLine, parseResult) -> {
+                    // picocli's default would exit with 1, which means "regression" to CI.
+                    commandLine.getErr().println("flightcheck: " + exception.getMessage());
+                    return ExitCode.ERROR;
+                });
+    }
+
+    /** The version from the jar manifest, {@code dev} when run from classes. */
+    static String version() {
+        String version = Main.class.getPackage().getImplementationVersion();
+        return version == null ? "dev" : version;
     }
 
     static final class Version implements CommandLine.IVersionProvider {
         @Override
         public String[] getVersion() {
-            String version = Main.class.getPackage().getImplementationVersion();
-            return new String[] {"flightcheck " + (version == null ? "dev" : version)};
+            return new String[] {"flightcheck " + version()};
         }
     }
 }
