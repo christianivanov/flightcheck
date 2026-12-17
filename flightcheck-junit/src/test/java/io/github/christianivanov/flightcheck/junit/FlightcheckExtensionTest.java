@@ -55,9 +55,12 @@ class FlightcheckExtensionTest {
         static final Set<String> threads = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @ScenarioStep
-        void step() {
+        void step() throws InterruptedException {
             calls.incrementAndGet();
             threads.add(Thread.currentThread().getName());
+            // Long enough that one thread cannot run every iteration before the others start,
+            // even on a two-core CI runner.
+            Thread.sleep(1);
         }
     }
 
