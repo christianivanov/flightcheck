@@ -62,6 +62,9 @@ final class SnapshotCommand implements Callable<Integer> {
         row(out, "iterations", perIteration ? Long.toString(meta.iterations()) : "none: values are per second");
         row(out, "measured", String.format(Locale.ROOT, "%.2f s", meta.measured().toMillis() / 1000.0));
         row(out, "jvm", meta.jvmVersion().isEmpty() ? "unknown" : meta.jvmVersion());
+        if (meta.untimedEvents() > 0) {
+            row(out, "note", meta.untimedEvents() + " events had timestamps before the recording and were counted as measured");
+        }
         if (!AppPackages.parse(appPackages).isConfigured()) {
             row(out, "note", "no --app-packages: libraries count as application code");
         }

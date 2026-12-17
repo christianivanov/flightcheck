@@ -21,6 +21,8 @@ import java.util.TreeSet;
  * @param jvmArguments   JVM arguments, empty if unknown
  * @param missingMetrics metrics whose JFR events were disabled, so their value is unknown rather
  *                       than zero
+ * @param untimedEvents  events stamped before the recording started, which could not be placed
+ *                       in the measured window and were counted anyway (see {@link SnapshotReader})
  */
 public record RecordingMeta(
         Path source,
@@ -30,7 +32,8 @@ public record RecordingMeta(
         Normalization normalization,
         String jvmVersion,
         String jvmArguments,
-        Set<MetricId> missingMetrics) {
+        Set<MetricId> missingMetrics,
+        long untimedEvents) {
 
     public RecordingMeta {
         Objects.requireNonNull(source, "source");

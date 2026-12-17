@@ -38,6 +38,12 @@ import jdk.jfr.consumer.RecordingFile;
  * Measured on JDK 21 and 25 it can be hundreds of megabytes. That one sample per thread is
  * dropped. With the bundled settings (throttling off) the remaining weights add up to within
  * 1&nbsp;% of the thread's real allocation.
+ *
+ * <p><b>Untimed events.</b> An event stamped before the recording started cannot be placed in the
+ * window. JDK 25 does this to every {@code jdk.JavaExceptionThrow} (JDK 21 does not). Such events
+ * are counted, and {@link RecordingMeta#untimedEvents()} says how many there were: with
+ * iteration markers recorded from the start of the workload, as the JUnit extension does, the
+ * count is exact; in a recording that also covers start-up, it includes start-up exceptions.
  */
 public final class SnapshotReader {
 
@@ -49,7 +55,7 @@ public final class SnapshotReader {
 
     public MetricSnapshot read(Path file) throws IOException {
         var header = readHeader(file);
-        var aggregator = new Aggregator(header.window(), header.carryOverSamples());
+        var aggregator = new Aggregator(header.window(), header.recordingStart(), header.carryOverSamples());
         try (var recording = new RecordingFile(file)) {
             while (recording.hasMoreEvents()) {
                 aggregator.accept(recording.readEvent());
@@ -68,7 +74,8 @@ public final class SnapshotReader {
                 perIteration ? Normalization.PER_ITERATION : Normalization.PER_SECOND,
                 header.jvmVersion(),
                 header.jvmArguments(),
-                header.missingMetrics());
+                header.missingMetrics(),
+                aggregator.untimedEvents());
         return aggregator.snapshot(meta, divisor);
     }
 
@@ -94,7 +101,8 @@ public final class SnapshotReader {
             String jvmVersion,
             String jvmArguments,
             Set<MetricId> missingMetrics,
-            Map<Long, Instant> carryOverSamples) {
+            Map<Long, Instant> carryOverSamples,
+            Instant recordingStart) {
     }
 
     private static Header readHeader(Path file) throws IOException {
@@ -109,6 +117,7 @@ public final class SnapshotReader {
         var enabledById = new HashMap<Long, Boolean>();
         var typeNames = new HashMap<Long, String>();
         var firstAllocationSample = new HashMap<Long, Instant>();
+        Instant recordingStart = null;
 
         try (var recording = new RecordingFile(file)) {
             for (EventType type : recording.readEventTypes()) {
@@ -141,6 +150,8 @@ public final class SnapshotReader {
                         }
                     }
                     case "jdk.ActiveSetting" -> {
+                        // Written when the recording starts, so the earliest one marks the start.
+                        recordingStart = min(recordingStart, start);
                         if ("enabled".equals(event.getString("name"))) {
                             enabledById.put(event.getLong("id"), "true".equals(event.getString("value")));
                         }
@@ -156,12 +167,13 @@ public final class SnapshotReader {
         if (iterations > 0) {
             window = new Window(firstIteration, lastIteration);
         } else if (firstEvent != null) {
-            window = new Window(firstEvent, lastEvent);
+            window = new Window(max(firstEvent, recordingStart), lastEvent);
         } else {
             window = Window.EVERYTHING;
         }
         return new Header(window, iterations, scenarios, jvmVersion, jvmArguments,
-                missingMetrics(enabledById, typeNames), firstAllocationSample);
+                missingMetrics(enabledById, typeNames), firstAllocationSample,
+                recordingStart == null ? Instant.MIN : recordingStart);
     }
 
     /**
@@ -192,6 +204,9 @@ public final class SnapshotReader {
     }
 
     private static Instant max(Instant current, Instant candidate) {
+        if (candidate == null) {
+            return current;
+        }
         return current == null || candidate.isAfter(current) ? candidate : current;
     }
 
@@ -204,6 +219,8 @@ public final class SnapshotReader {
     private final class Aggregator {
 
         private final Window window;
+        private final Instant recordingStart;
+        private long untimedEvents;
         private final EnumMap<MetricId, Double> totals = new EnumMap<>(MetricId.class);
         private final EnumMap<MetricId, Map<FrameKey, Double>> frameTotals = new EnumMap<>(MetricId.class);
         private final EnumMap<MetricId, Map<FrameKey, Map<FrameKey, Double>>> leafTotals =
@@ -212,8 +229,9 @@ public final class SnapshotReader {
         private final Map<Long, Instant> carryOverSamples;
         private long cpuSamples;
 
-        Aggregator(Window window, Map<Long, Instant> carryOverSamples) {
+        Aggregator(Window window, Instant recordingStart, Map<Long, Instant> carryOverSamples) {
             this.window = window;
+            this.recordingStart = recordingStart;
             this.carryOverSamples = new HashMap<>(carryOverSamples);
         }
 
@@ -222,7 +240,12 @@ public final class SnapshotReader {
             if (type.equals("jdk.ObjectAllocationSample") && isCarryOver(event)) {
                 return;
             }
-            if (!window.contains(event.getStartTime())) {
+            Instant start = event.getStartTime();
+            if (start.isBefore(recordingStart)) {
+                // Impossible timestamp: JDK 25 stamps jdk.JavaExceptionThrow with a stale time
+                // from before the recording. The event cannot be placed, so it is kept.
+                untimedEvents++;
+            } else if (!window.contains(start)) {
                 return;
             }
             switch (type) {
@@ -259,6 +282,10 @@ public final class SnapshotReader {
             var thread = event.getThread();
             return thread != null
                     && carryOverSamples.remove(thread.getId(), event.getStartTime());
+        }
+
+        long untimedEvents() {
+            return untimedEvents;
         }
 
         private void io(RecordedEvent event, MetricId ops, MetricId bytes, String bytesField) {
