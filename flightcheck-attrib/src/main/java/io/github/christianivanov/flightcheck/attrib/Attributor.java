@@ -33,7 +33,7 @@ public final class Attributor {
     private final Path repoRoot;
     private final List<Path> sourceRoots;
     private final UnifiedDiff diff;
-    private final List<Method> changedMethods;
+    private final MethodIndex changedMethods;
     private final Map<Path, MethodIndex> indexedFiles = new LinkedHashMap<>();
 
     /**
@@ -45,7 +45,7 @@ public final class Attributor {
         this.repoRoot = repoRoot;
         this.sourceRoots = sourceRoots.stream().map(repoRoot::resolve).map(Path::normalize).toList();
         this.diff = diff;
-        this.changedMethods = findChangedMethods();
+        this.changedMethods = MethodIndex.ofMethods(findChangedMethods());
     }
 
     /** Attributions of the findings that have a method, by finding id. */
@@ -96,7 +96,7 @@ public final class Attributor {
     }
 
     private Optional<Method> changedMethod(FrameKey frame) {
-        return MethodIndex.ofMethods(changedMethods).find(frame);
+        return changedMethods.find(frame);
     }
 
     /** Finds the frame's declaration in {@code <source root>/<package path>/<TopLevelClass>.java}. */
@@ -127,30 +127,43 @@ public final class Attributor {
         return hunks;
     }
 
-    /** The lines of {@code hunk} that fall within {@code method}, with a little context, if any. */
+    /**
+     * The lines of {@code hunk} that fall within {@code method}, with a little context; empty when
+     * none of those lines is an actual change.
+     *
+     * <p>Line numbers are those of the head file. A removed line has none of its own: it sits
+     * where the next line of the head file is, and does not advance the count.
+     */
     private static Optional<CodeHunk> excerpt(String path, UnifiedDiff.Hunk hunk, Method method) {
-        int from = method.startLine() - CONTEXT_LINES;
-        int to = method.endLine() + CONTEXT_LINES;
-        var kept = new ArrayList<String>();
+        int firstWanted = method.startLine() - CONTEXT_LINES;
+        int lastWanted = method.endLine() + CONTEXT_LINES;
+
+        var shown = new ArrayList<String>();
         int firstShown = -1;
         int lastShown = -1;
-        int newLine = hunk.newStart();
+        int headLine = hunk.newStart();
         for (String line : hunk.lines()) {
             boolean removed = line.startsWith("-");
-            if (newLine >= from && newLine <= to && kept.size() < MAX_HUNK_LINES) {
-                kept.add(line);
-                firstShown = firstShown < 0 ? newLine : firstShown;
-                lastShown = removed ? lastShown : newLine;
+            boolean wanted = headLine >= firstWanted && headLine <= lastWanted;
+            if (wanted && shown.size() < MAX_HUNK_LINES) {
+                shown.add(line);
+                if (firstShown < 0) {
+                    firstShown = headLine;
+                }
+                if (!removed) {
+                    lastShown = headLine;
+                }
             }
             if (!removed) {
-                newLine++;
+                headLine++;
             }
         }
-        boolean hasChange = kept.stream().anyMatch(l -> l.startsWith("+") || l.startsWith("-"));
-        if (!hasChange) {
+
+        boolean showsAChange = shown.stream().anyMatch(line -> line.startsWith("+") || line.startsWith("-"));
+        if (!showsAChange) {
             return Optional.empty();
         }
-        return Optional.of(new CodeHunk(path, firstShown, Math.max(firstShown, lastShown), String.join("\n", kept)));
+        return Optional.of(new CodeHunk(path, firstShown, Math.max(firstShown, lastShown), String.join("\n", shown)));
     }
 
     private Optional<UnifiedDiff.FileChange> fileChange(Path file) {

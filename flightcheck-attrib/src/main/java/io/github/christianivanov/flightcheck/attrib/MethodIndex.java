@@ -149,40 +149,76 @@ final class MethodIndex {
         };
     }
 
-    /** {@code (Ljava/lang/String;[IJ)V} to {@code [String, int[], long]}. */
+    /**
+     * The parameter types of a JVM method descriptor as simple source names:
+     * {@code (Ljava/lang/String;[IJ)V} becomes {@code [String, int[], long]}.
+     */
     static List<String> descriptorTypes(String descriptor) {
+        int open = descriptor.indexOf('(');
+        int close = descriptor.indexOf(')');
+        if (open < 0 || close < open) {
+            return List.of();
+        }
         var types = new ArrayList<String>();
-        int i = descriptor.indexOf('(') + 1;
-        int end = descriptor.indexOf(')');
-        while (i > 0 && i < end) {
-            int dims = 0;
-            while (descriptor.charAt(i) == '[') {
-                dims++;
-                i++;
-            }
-            String type;
-            char c = descriptor.charAt(i);
-            if (c == 'L') {
-                int semicolon = descriptor.indexOf(';', i);
-                String binary = descriptor.substring(i + 1, semicolon);
-                type = binary.substring(Math.max(binary.lastIndexOf('/'), binary.lastIndexOf('$')) + 1);
-                i = semicolon + 1;
-            } else {
-                type = switch (c) {
-                    case 'Z' -> "boolean";
-                    case 'B' -> "byte";
-                    case 'C' -> "char";
-                    case 'S' -> "short";
-                    case 'I' -> "int";
-                    case 'J' -> "long";
-                    case 'F' -> "float";
-                    case 'D' -> "double";
-                    default -> String.valueOf(c);
-                };
-                i++;
-            }
-            types.add(type + "[]".repeat(dims));
+        var parameters = new DescriptorReader(descriptor.substring(open + 1, close));
+        while (parameters.hasMore()) {
+            types.add(parameters.nextType());
         }
         return types;
+    }
+
+    /** Reads field descriptors ({@code I}, {@code [J}, {@code Ljava/util/Map$Entry;}) one at a time. */
+    private static final class DescriptorReader {
+
+        private final String text;
+        private int position;
+
+        DescriptorReader(String text) {
+            this.text = text;
+        }
+
+        boolean hasMore() {
+            return position < text.length();
+        }
+
+        String nextType() {
+            int dimensions = 0;
+            while (text.charAt(position) == '[') {
+                dimensions++;
+                position++;
+            }
+            return elementType() + "[]".repeat(dimensions);
+        }
+
+        private String elementType() {
+            char code = text.charAt(position++);
+            if (code != 'L') {
+                return primitive(code);
+            }
+            int semicolon = text.indexOf(';', position);
+            String binaryName = text.substring(position, semicolon);
+            position = semicolon + 1;
+            return simpleName(binaryName);
+        }
+
+        /** {@code java/util/Map$Entry} to {@code Entry}, as it is written in source. */
+        private static String simpleName(String binaryName) {
+            int lastSeparator = Math.max(binaryName.lastIndexOf('/'), binaryName.lastIndexOf('$'));
+            return binaryName.substring(lastSeparator + 1);
+        }
+
+        private static String primitive(char code) {
+            return switch (code) {
+                case 'Z' -> "boolean";
+                case 'B' -> "byte";
+                case 'C' -> "char";
+                case 'S' -> "short";
+                case 'I' -> "int";
+                case 'J' -> "long";
+                case 'F' -> "float";
+                case 'D' -> "double";
+                default -> throw new IllegalArgumentException("not a JVM type code: " + code);
+            };
+        }
     }
 }

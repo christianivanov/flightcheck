@@ -92,6 +92,9 @@ class MethodIndexTest {
         assertThat(MethodIndex.descriptorTypes("(Ljava/util/List;[IJLcom/acme/Outer$Inner;)V"))
                 .containsExactly("List", "int[]", "long", "Inner");
         assertThat(MethodIndex.descriptorTypes("()V")).isEmpty();
+        assertThat(MethodIndex.descriptorTypes("([[Ljava/lang/String;ZD)[I"))
+                .containsExactly("String[][]", "boolean", "double");
+        assertThat(MethodIndex.descriptorTypes("")).isEmpty();
     }
 
     @Test
