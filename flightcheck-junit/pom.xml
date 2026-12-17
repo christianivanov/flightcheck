@@ -12,4 +12,30 @@
 
     <artifactId>flightcheck-junit</artifactId>
     <description>JUnit extension: @FlightcheckScenario runs a scenario and records it with JFR.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Provided: the project under test brings its own JUnit Jupiter, and its version wins. -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-core</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>
