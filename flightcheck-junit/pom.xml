@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>flightcheck-junit</artifactId>
-    <description>JUnit extension: @FlightcheckScenario runs a scenario and records it with JFR.</description>
+    <description>JUnit integration: records existing tests with JFR, and runs @FlightcheckScenario scenarios.</description>
 
     <dependencies>
         <dependency>
@@ -23,6 +23,12 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- Provided: the build tool's JUnit Platform launcher loads TestRecorder. -->
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
             <scope>provided</scope>
         </dependency>
 

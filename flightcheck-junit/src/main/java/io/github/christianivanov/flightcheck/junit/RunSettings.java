@@ -19,24 +19,34 @@ record RunSettings(String label, int run, Path outputDir) {
     static final String LABEL_ENV = "FLIGHTCHECK_LABEL";
     static final String RUN_ENV = "FLIGHTCHECK_RUN";
     static final String OUTPUT_DIR_ENV = "FLIGHTCHECK_OUTPUT_DIR";
+    static final String TESTS_ENV = "FLIGHTCHECK_TESTS";
 
     static final String LABEL_PARAMETER = "flightcheck.label";
     static final String RUN_PARAMETER = "flightcheck.run";
     static final String OUTPUT_DIR_PARAMETER = "flightcheck.outputDir";
+    static final String TESTS_PARAMETER = "flightcheck.tests";
 
     /**
-     * Reads the settings, environment variables first.
+     * Reads the settings, environment variables first, for a scenario: one must record.
      *
      * @param env        environment lookup
      * @param parameters JUnit configuration parameter lookup
      */
     static RunSettings resolve(Function<String, String> env, Function<String, Optional<String>> parameters) {
-        String label = lookup(env, parameters, LABEL_ENV, LABEL_PARAMETER)
-                .orElseThrow(() -> new ExtensionConfigurationException(
-                        "flightcheck scenarios record a side of a comparison, but no side was given. "
-                                + "Run them with `flightcheck run`, or set " + LABEL_ENV + "=base|head "
-                                + "(or -D" + LABEL_PARAMETER + "=...). To keep them out of your regular "
-                                + "build, exclude the JUnit tag '" + FlightcheckScenario.TAG + "'."));
+        return find(env, parameters).orElseThrow(() -> new ExtensionConfigurationException(
+                "flightcheck scenarios record a side of a comparison, but no side was given. "
+                        + "Run them with `flightcheck run`, or set " + LABEL_ENV + "=base|head "
+                        + "(or -D" + LABEL_PARAMETER + "=...). To keep them out of your regular "
+                        + "build, exclude the JUnit tag '" + FlightcheckScenario.TAG + "'."));
+    }
+
+    /** Reads the settings, environment variables first; empty when no side was given, so nothing records. */
+    static Optional<RunSettings> find(Function<String, String> env, Function<String, Optional<String>> parameters) {
+        var givenLabel = lookup(env, parameters, LABEL_ENV, LABEL_PARAMETER);
+        if (givenLabel.isEmpty()) {
+            return Optional.empty();
+        }
+        String label = givenLabel.get();
         if (!label.matches("[A-Za-z0-9._-]+")) {
             throw new ExtensionConfigurationException(
                     LABEL_ENV + " must be a simple name such as base or head, not '" + label + "'");
@@ -57,7 +67,7 @@ record RunSettings(String label, int run, Path outputDir) {
         Path outputDir = lookup(env, parameters, OUTPUT_DIR_ENV, OUTPUT_DIR_PARAMETER)
                 .map(Path::of)
                 .orElseGet(RunSettings::defaultOutputDir);
-        return new RunSettings(label, run, outputDir);
+        return Optional.of(new RunSettings(label, run, outputDir));
     }
 
     /** {@code target/flightcheck} in a Maven project, {@code build/flightcheck} otherwise. */
@@ -67,6 +77,19 @@ record RunSettings(String label, int run, Path outputDir) {
 
     Path recordingFile(String scenario) {
         return outputDir.resolve(label).resolve(scenario).resolve("run-" + run + ".jfr");
+    }
+
+    /**
+     * Where a recording of tests goes. One run can produce several, one per test JVM and per test
+     * plan, so {@code suffix} tells them apart.
+     */
+    Path testRecordingFile(String suffix) {
+        return outputDir.resolve(label).resolve("tests").resolve("run-" + run + "-" + suffix + ".jfr");
+    }
+
+    /** Whether to record ordinary tests: on unless {@value #TESTS_ENV} or {@value #TESTS_PARAMETER} is false. */
+    static boolean recordsTests(Function<String, String> env, Function<String, Optional<String>> parameters) {
+        return lookup(env, parameters, TESTS_ENV, TESTS_PARAMETER).map(value -> !value.equalsIgnoreCase("false")).orElse(true);
     }
 
     private static Optional<String> lookup(
