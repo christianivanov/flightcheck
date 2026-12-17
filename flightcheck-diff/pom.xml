@@ -12,4 +12,12 @@
 
     <artifactId>flightcheck-diff</artifactId>
     <description>Statistical comparison of base and head snapshots into findings.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.christianivanov.flightcheck</groupId>
+            <artifactId>flightcheck-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
 </project>
