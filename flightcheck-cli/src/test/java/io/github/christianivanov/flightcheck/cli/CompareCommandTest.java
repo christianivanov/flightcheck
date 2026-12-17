@@ -17,13 +17,20 @@ class CompareCommandTest {
     private static final String SCENARIO = "CheckoutScenario.validate";
     private static final String APP = Checkout.class.getPackageName();
 
+    /**
+     * Runs per side. Four is the minimum flightcheck accepts, but then the smallest possible
+     * p-value is 2/70 ≈ 0.029: one or two noisy candidates in the Benjamini–Hochberg family (CPU
+     * samples on a busy CI runner, say) push a clear regression above α. Six runs give 2/924.
+     */
+    private static final int RUNS = 6;
+
     @TempDir
     Path tmp;
 
     @Test
     void aPullRequestThatThrowsExceptionsFailsTheBuild() throws Exception {
-        record("base", 4, () -> Checkout.validateWithCheck("ABC"));
-        record("head", 4, () -> Checkout.validateWithExceptions("ABC"));
+        record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
+        record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
 
         var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
                 "--head", tmp.resolve("head").toString(), "--app-packages", APP,
@@ -40,8 +47,8 @@ class CompareCommandTest {
 
     @Test
     void relatesTheRegressionToTheMethodThePullRequestChanged() throws Exception {
-        record("base", 4, () -> Checkout.validateWithCheck("ABC"));
-        record("head", 4, () -> Checkout.validateWithExceptions("ABC"));
+        record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
+        record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
         // A checkout whose diff touches validateWithExceptions.
         Path repo = tmp.resolve("repo");
         Path source = repo.resolve("app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java");
@@ -81,8 +88,8 @@ class CompareCommandTest {
 
     @Test
     void identicalCodeOnBothSidesPasses() throws Exception {
-        record("base", 4, () -> Checkout.validateWithCheck("ABC"));
-        record("head", 4, () -> Checkout.validateWithCheck("ABC"));
+        record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
+        record("head", RUNS, () -> Checkout.validateWithCheck("ABC"));
 
         var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
                 "--head", tmp.resolve("head").toString(), "--app-packages", APP, "--fail-on", "info");
@@ -93,8 +100,8 @@ class CompareCommandTest {
 
     @Test
     void writesReportFilesAndCanBeToldNotToFail() throws Exception {
-        record("base", 4, () -> Checkout.validateWithCheck("ABC"));
-        record("head", 4, () -> Checkout.validateWithExceptions("ABC"));
+        record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
+        record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
         Path out = tmp.resolve("report");
 
         var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
