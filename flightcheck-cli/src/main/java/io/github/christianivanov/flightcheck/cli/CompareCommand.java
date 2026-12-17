@@ -6,6 +6,7 @@ import io.github.christianivanov.flightcheck.attrib.UnifiedDiff;
 import io.github.christianivanov.flightcheck.core.AppPackages;
 import io.github.christianivanov.flightcheck.core.MetricSnapshot;
 import io.github.christianivanov.flightcheck.core.SnapshotReader;
+import io.github.christianivanov.flightcheck.diff.Comparison;
 import io.github.christianivanov.flightcheck.diff.ComparisonEngine;
 import io.github.christianivanov.flightcheck.diff.DiffConfig;
 import io.github.christianivanov.flightcheck.diff.RecordingSet;
@@ -15,15 +16,20 @@ import io.github.christianivanov.flightcheck.report.JsonReport;
 import io.github.christianivanov.flightcheck.report.MarkdownReport;
 import io.github.christianivanov.flightcheck.report.ReportContext;
 import io.github.christianivanov.flightcheck.report.Verdict;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -47,7 +53,7 @@ final class CompareCommand implements Callable<Integer> {
         none, info, warning, critical;
 
         Optional<Severity> severity() {
-            return this == none ? Optional.empty() : Optional.of(Severity.valueOf(name().toUpperCase(java.util.Locale.ROOT)));
+            return this == none ? Optional.empty() : Optional.of(Severity.valueOf(name().toUpperCase(Locale.ROOT)));
         }
     }
 
@@ -102,68 +108,102 @@ final class CompareCommand implements Callable<Integer> {
     String headLabel;
 
     @Override
-    public Integer call() throws Exception {
-        for (Path dir : List.of(base, head)) {
-            if (!Files.isDirectory(dir)) {
-                throw new ParameterException(spec.commandLine(), "Not a directory of recordings: " + dir);
-            }
-        }
-        if (alpha <= 0 || alpha >= 1) {
-            throw new ParameterException(spec.commandLine(), "--alpha must be between 0 and 1");
-        }
+    public Integer call() throws IOException {
+        validateOptions();
 
         var reader = new SnapshotReader(AppPackages.parse(appPackages));
         Map<String, List<MetricSnapshot>> baseRuns = RecordingSet.load(base, reader);
         Map<String, List<MetricSnapshot>> headRuns = RecordingSet.load(head, reader);
         if (baseRuns.isEmpty() && headRuns.isEmpty()) {
-            throw new ParameterException(spec.commandLine(), "No .jfr recordings under " + base + " or " + head);
+            throw usageError("No .jfr recordings under " + base + " or " + head);
         }
 
         var comparison = new ComparisonEngine(DiffConfig.defaults().withAlpha(alpha)).compare(baseRuns, headRuns);
-        Map<String, Attribution> attributions = gitDiff == null ? Map.of() : attribute(comparison);
-        var all = new ArrayList<MetricSnapshot>();
-        baseRuns.values().forEach(all::addAll);
-        headRuns.values().forEach(all::addAll);
-        var context = new ReportContext(Main.version(), baseLabel, headLabel, Jvm.mostCommon(all));
+        var attributions = gitDiff == null ? Map.<String, Attribution>of() : attribute(comparison);
+        var context = new ReportContext(Main.version(), baseLabel, headLabel, Jvm.mostCommon(allRuns(baseRuns, headRuns)));
 
-        var out = spec.commandLine().getOut();
-        var requested = formats.isEmpty() ? EnumSet.of(OutputFormat.markdown) : EnumSet.copyOf(formats);
-        if (outputDir != null) {
-            Files.createDirectories(outputDir);
-            var written = new ArrayList<String>();
-            if (requested.contains(OutputFormat.markdown)) {
-                written.add(write(outputDir.resolve(MARKDOWN_FILE), MarkdownReport.render(comparison, attributions, context)));
-            }
-            if (requested.contains(OutputFormat.json)) {
-                written.add(write(outputDir.resolve(JSON_FILE), JsonReport.render(comparison, attributions, context)));
-            }
-            var verdict = Verdict.of(comparison);
-            out.printf("%s %s: %d findings in %d scenarios. Report: %s%n", verdict.emoji(), verdict.description(),
-                    comparison.findings().size(), comparison.scenarios().size(), String.join(", ", written));
+        if (outputDir == null) {
+            printReports(comparison, attributions, context);
         } else {
-            if (requested.contains(OutputFormat.markdown)) {
-                out.print(MarkdownReport.render(comparison, attributions, context));
-            }
-            if (requested.contains(OutputFormat.json)) {
-                out.print(JsonReport.render(comparison, attributions, context));
-            }
+            writeReports(comparison, attributions, context);
         }
-        out.flush();
         return ExitCode.of(comparison, failOn.severity());
     }
 
-    private Map<String, Attribution> attribute(io.github.christianivanov.flightcheck.diff.Comparison comparison)
-            throws java.io.IOException {
-        if (!Files.isRegularFile(gitDiff)) {
-            throw new ParameterException(spec.commandLine(), "No such diff file: " + gitDiff);
+    private void validateOptions() {
+        for (Path dir : List.of(base, head)) {
+            if (!Files.isDirectory(dir)) {
+                throw usageError("Not a directory of recordings: " + dir);
+            }
         }
+        if (alpha <= 0 || alpha >= 1) {
+            throw usageError("--alpha must be between 0 and 1");
+        }
+        if (gitDiff != null && !Files.isRegularFile(gitDiff)) {
+            throw usageError("No such diff file: " + gitDiff);
+        }
+    }
+
+    private Map<String, Attribution> attribute(Comparison comparison) throws IOException {
         var roots = sourceRoots.isEmpty() ? SourceRoots.discover(repo) : sourceRoots;
         var diff = UnifiedDiff.parse(Files.readString(gitDiff, StandardCharsets.UTF_8));
         return new Attributor(repo, roots, diff).attribute(comparison);
     }
 
-    private static String write(Path file, String content) throws java.io.IOException {
+    // ---------------------------------------------------------------- output
+
+    private Set<OutputFormat> requestedFormats() {
+        return formats.isEmpty() ? EnumSet.of(OutputFormat.markdown) : EnumSet.copyOf(formats);
+    }
+
+    private void printReports(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
+        var out = spec.commandLine().getOut();
+        var requested = requestedFormats();
+        if (requested.contains(OutputFormat.markdown)) {
+            out.print(MarkdownReport.render(comparison, attributions, context));
+        }
+        if (requested.contains(OutputFormat.json)) {
+            out.print(JsonReport.render(comparison, attributions, context));
+        }
+        out.flush();
+    }
+
+    /** Writes the reports to {@code --output-dir} and prints a one-line summary instead. */
+    private void writeReports(Comparison comparison, Map<String, Attribution> attributions, ReportContext context)
+            throws IOException {
+        Files.createDirectories(outputDir);
+        var written = new ArrayList<Path>();
+        var requested = requestedFormats();
+        if (requested.contains(OutputFormat.markdown)) {
+            written.add(write(MARKDOWN_FILE, MarkdownReport.render(comparison, attributions, context)));
+        }
+        if (requested.contains(OutputFormat.json)) {
+            written.add(write(JSON_FILE, JsonReport.render(comparison, attributions, context)));
+        }
+
+        var verdict = Verdict.of(comparison);
+        var out = spec.commandLine().getOut();
+        out.printf("%s %s: %d findings in %d scenarios. Report: %s%n",
+                verdict.emoji(), verdict.description(),
+                comparison.findings().size(), comparison.scenarios().size(),
+                written.stream().map(Path::toString).collect(Collectors.joining(", ")));
+        out.flush();
+    }
+
+    private Path write(String fileName, String content) throws IOException {
+        Path file = outputDir.resolve(fileName);
         Files.writeString(file, content, StandardCharsets.UTF_8);
-        return file.toString();
+        return file;
+    }
+
+    private static List<MetricSnapshot> allRuns(Map<String, List<MetricSnapshot>> base, Map<String, List<MetricSnapshot>> head) {
+        return Stream.of(base, head)
+                .flatMap(side -> side.values().stream())
+                .flatMap(List::stream)
+                .toList();
+    }
+
+    private ParameterException usageError(String message) {
+        return new ParameterException(spec.commandLine(), message);
     }
 }
