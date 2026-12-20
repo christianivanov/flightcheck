@@ -4,7 +4,7 @@ import io.github.christianivanov.flightcheck.diff.Comparison;
 import io.github.christianivanov.flightcheck.diff.Severity;
 import java.util.Optional;
 
-/** Process exit codes of {@code flightcheck compare}, as documented in the README. */
+/** Process exit codes of {@code flightcheck compare} and {@code flightcheck run}, as documented in the README. */
 public final class ExitCode {
 
     /** Nothing at or above the failure level. */
