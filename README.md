@@ -10,7 +10,7 @@
 ![JDK Flight Recorder](https://img.shields.io/badge/built%20on-JDK%20Flight%20Recorder-555.svg)
 ![Status](https://img.shields.io/badge/status-early%20development-yellow.svg)
 
-[How it works](#how-it-works) · [Writing a scenario](#writing-a-scenario) · [Measured, not assumed](#measured-not-assumed) · [Roadmap](#roadmap)
+[How it works](#how-it-works) · [GitHub Action](#in-github-actions) · [Writing a scenario](#writing-a-scenario) · [Measured, not assumed](#measured-not-assumed) · [Roadmap](#roadmap)
 
 </div>
 
@@ -25,9 +25,10 @@ pull request, compares both sides with real statistics, traces each regression t
 </p>
 
 > [!NOTE]
-> **Early development.** Recording your existing tests, comparison, attribution and the report work
-> today; `flightcheck run` and the GitHub Action are next (see the [roadmap](#roadmap)).
-> The PR comment further down shows the output this project is building towards.
+> **Early development.** Recording your existing tests, comparison, attribution, the report,
+> `flightcheck run` and the GitHub Action work today; the LLM explanation and a demo project are
+> next (see the [roadmap](#roadmap)). The PR comment further down shows the output this project is
+> building towards.
 
 ## Why
 
@@ -96,7 +97,7 @@ test dependency and nothing else, no annotation, no base class, no code.
 ```
 
 JUnit loads flightcheck's listener by itself. It stays idle in a normal `mvn test`; when a side is
-given (`FLIGHTCHECK_LABEL=base`, as `flightcheck run` will do), the whole test run is recorded
+given (`FLIGHTCHECK_LABEL=base`, as `flightcheck run` does), the whole test run is recorded
 once, with a marker around each test, and every test becomes a scenario of its own:
 
 > ### ❌ `CheckoutServiceTest.validatesCouponCodes`
@@ -120,6 +121,57 @@ What makes that work on tests that run once rather than thousands of times:
 
 Time and CPU are recorded too, but a single execution of a test is no benchmark: for a hot path
 that deserves a real measurement, write a scenario.
+
+## In GitHub Actions
+
+One workflow, next to your usual CI:
+
+```yaml
+name: flightcheck
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write    # to comment on the pull request
+
+concurrency:
+  group: flightcheck-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  flightcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # both sides of the comparison need the history
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: christianivanov/flightcheck@main
+        with:
+          app-packages: com.acme
+```
+
+The action checks out the pull request's base and head side by side, runs your tests on each in
+turn, every run in fresh JVMs, and posts the report as **one comment that it edits on every
+push**. The whole report is also in the job summary, and the job fails on a regression at or
+above `fail-on`.
+
+| Input | Default | |
+|---|---|---|
+| `app-packages` | any class outside the JDK | Your packages, so that findings point at your code, not at libraries |
+| `runs` | `6` | Runs per side; at least 4 |
+| `command` | `./mvnw -B -ntp test` | What runs your tests; `mvn` when there is no wrapper |
+| `project-dir` | `.` | Where to run it, for a project in a subdirectory |
+| `fail-on` | `critical` | `none`, `info`, `warning` or `critical` |
+| `comment` | `true` | Post the PR comment |
+
+Pull requests from forks get a read-only token: there the report stays in the job summary. Until
+flightcheck is on Maven Central, the action builds it from source first, which also makes
+`flightcheck-junit` available to your build.
 
 ## Writing a scenario
 
@@ -243,8 +295,8 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M4** · Markdown and JSON report, `flightcheck compare`, exit codes
 - [x] **M5** · Attribution to changed methods (git diff + JavaParser): direct, via a changed caller, or unrelated
 - [x] **Existing tests** · Zero-change recording of a whole test suite, compared test by test
+- [x] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
-- [ ] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
 - [ ] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
 
 **Later:** fewer runs for counts that never vary, Maven and Gradle plugins, JDBC-level query events.
@@ -254,10 +306,21 @@ CI builds and tests on Temurin 21 and 25.
 Requires JDK 21 or newer; the Maven wrapper is included.
 
 ```bash
-./mvnw verify                                   # builds flightcheck-cli/target/flightcheck.jar
+./mvnw install -DskipTests      # flightcheck-cli/target/flightcheck.jar, and flightcheck-junit for your build
 
-# In your project, with flightcheck-junit as a test dependency, record each side
-# (4+ runs; 6 recommended), then compare:
+# In your project, with flightcheck-junit as a test dependency, on your branch:
+java -jar flightcheck.jar run --base main --app-packages com.acme
+```
+
+`run` checks out `main` (where your branch started from) and your branch's last commit in
+temporary git worktrees, leaving your checkout alone, then runs `./mvnw test` on each, six times
+in turn. Recordings, test logs, the diff and the reports land in `target/flightcheck`. Pass
+`--command` for any other way of running your tests.
+
+<details>
+<summary><b>Step by step</b>: record each side yourself, then <code>compare</code></summary>
+
+```bash
 FLIGHTCHECK_LABEL=base FLIGHTCHECK_RUN=1 ./mvnw test   # on main, runs 1..6
 FLIGHTCHECK_LABEL=head FLIGHTCHECK_RUN=1 ./mvnw test   # on your branch, runs 1..6
 
@@ -271,7 +334,7 @@ java -jar flightcheck.jar compare \
 java -jar flightcheck.jar snapshot target/flightcheck/head/MyScenario.step/run-1.jfr --app-packages com.acme
 ```
 
-`flightcheck run` (next milestone) will do the checkouts and the interleaved runs for you.
+</details>
 
 | Exit code | Meaning |
 |---|---|
@@ -279,7 +342,7 @@ java -jar flightcheck.jar snapshot target/flightcheck/head/MyScenario.step/run-1
 | `1` | A regression at or above `--fail-on` |
 | `2` | Invalid usage |
 | `3` | A scenario had too few runs to tell anything apart |
-| `4` | Unexpected error, such as an unreadable recording; never reported as a regression |
+| `4` | Unexpected error, such as an unreadable recording or failing tests; never reported as a regression |
 
 ## License
 
