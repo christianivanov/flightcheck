@@ -30,7 +30,6 @@
         <module>flightcheck-core</module>
         <module>flightcheck-diff</module>
         <module>flightcheck-attrib</module>
-        <module>flightcheck-explain</module>
         <module>flightcheck-report</module>
         <module>flightcheck-cli</module>
     </modules>
