@@ -110,8 +110,8 @@ class CompareCommandTest {
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.OK);
         assertThat(result.out()).startsWith("❌ critical regressions:");
-        assertThat(Files.readString(out.resolve(CompareCommand.MARKDOWN_FILE))).startsWith("<!-- flightcheck-report -->");
-        assertThat(Files.readString(out.resolve(CompareCommand.JSON_FILE))).contains("\"verdict\": \"FAIL\"");
+        assertThat(Files.readString(out.resolve(Analysis.MARKDOWN_FILE))).startsWith("<!-- flightcheck-report -->");
+        assertThat(Files.readString(out.resolve(Analysis.JSON_FILE))).contains("\"verdict\": \"FAIL\"");
     }
 
     @Test
