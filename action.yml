@@ -1,0 +1,82 @@
+name: flightcheck
+description: Catches performance regressions in Java pull requests, using JDK Flight Recorder.
+author: Christian Ivanov
+branding:
+  icon: activity
+  color: orange
+
+inputs:
+  app-packages:
+    description: Comma-separated packages of your application, e.g. com.acme. Default, any class outside the JDK.
+    default: ''
+  runs:
+    description: Runs per side, each in fresh JVMs. At least 4.
+    default: '6'
+  command:
+    description: Command that runs your tests. Default, ./mvnw -B -ntp test, or mvn without a wrapper.
+    default: ''
+  project-dir:
+    description: Directory to run the tests in, inside the repository.
+    default: '.'
+  base:
+    description: Branch or commit to compare with. Default, the pull request's base branch.
+    default: ''
+  fail-on:
+    description: Fail the job on a regression at or above this level, none, info, warning or critical.
+    default: critical
+  comment:
+    description: Post the report on the pull request as one comment, edited in place on every push.
+    default: 'true'
+  github-token:
+    description: Token to comment with. Needs the pull-requests write permission.
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: flightcheck's exit code, 0 for no regression at or above fail-on. See the README for the others.
+    value: ${{ steps.run.outputs.exit-code }}
+  report:
+    description: Path of the Markdown report, empty when there is none.
+    value: ${{ steps.run.outputs.report }}
+  results-dir:
+    description: Directory with the recordings, the test logs and the reports.
+    value: ${{ steps.run.outputs.results-dir }}
+
+runs:
+  using: composite
+  steps:
+    # Until flightcheck is on Maven Central: build it from the action's own sources, which also
+    # installs flightcheck-junit in the local Maven repository for the project's tests to find.
+    - name: Build flightcheck
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: ./mvnw -B -ntp -q install -DskipTests -pl flightcheck-cli,flightcheck-junit -am
+
+    - name: Record and compare
+      id: run
+      shell: bash
+      env:
+        FLIGHTCHECK_JAR: ${{ github.action_path }}/flightcheck-cli/target/flightcheck.jar
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        INPUT_APP_PACKAGES: ${{ inputs.app-packages }}
+        INPUT_RUNS: ${{ inputs.runs }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_PROJECT_DIR: ${{ inputs.project-dir }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number && steps.run.outputs.report
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.run.outputs.report }}
+      run: '"$GITHUB_ACTION_PATH/action/comment.sh"'
+
+    - name: Verdict
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "$EXIT_CODE"
