@@ -32,6 +32,45 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+      - name: Keep the coverage reports
+        if: matrix.java == '21'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: '*/target/site/jacoco/jacoco.csv'
+
+  coverage-badge:
+    # Publishes the README's coverage badge, a shields.io endpoint JSON, on a branch of its own,
+    # force-pushed as a single commit so it adds no history.
+    name: Coverage badge
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage
+          path: coverage
+
+      - name: Compute the coverage
+        run: .github/scripts/coverage-badge.sh coverage.json $(find coverage -name jacoco.csv)
+
+      - name: Publish to the badges branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir badges && mv coverage.json badges/ && cd badges
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Coverage badge for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+
   junit5:
     # Projects bring their own JUnit (flightcheck-junit depends on it as provided), and many are
     # still on JUnit 5: check the oldest supported 5.x release and the last one.

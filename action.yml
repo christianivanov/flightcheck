@@ -47,10 +47,13 @@ runs:
   steps:
     # Until flightcheck is on Maven Central: build it from the action's own sources, which also
     # installs flightcheck-junit in the local Maven repository for the project's tests to find.
+    # Formatting and coverage are flightcheck's own CI checks, skipped here.
     - name: Build flightcheck
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: ./mvnw -B -ntp -q install -DskipTests -pl flightcheck-cli,flightcheck-junit -am
+      run: >-
+        ./mvnw -B -ntp -q install -DskipTests -Dspotless.check.skip=true -Djacoco.skip=true
+        -pl flightcheck-cli,flightcheck-junit -am
 
     - name: Record and compare
       id: run

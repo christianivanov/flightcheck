@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` (GitHub does this on its own).
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# build: format with Spotless and palantir-java-format
+b6bfc33438996719f44528496c54e3d13c97cd3c

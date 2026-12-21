@@ -5,6 +5,7 @@
 ### Your pull request just made the service slower.<br>flightcheck tells you where, by how much, and why, before you merge.
 
 [![CI](https://github.com/christianivanov/flightcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/christianivanov/flightcheck/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchristianivanov%2Fflightcheck%2Fbadges%2Fcoverage.json)](https://github.com/christianivanov/flightcheck/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Java 21+](https://img.shields.io/badge/Java-21%2B-e76f00.svg?logo=openjdk&logoColor=white)
 ![JDK Flight Recorder](https://img.shields.io/badge/built%20on-JDK%20Flight%20Recorder-555.svg)
@@ -304,7 +305,9 @@ CI builds and tests on Temurin 21 and 25.
 
 ## Try it
 
-Requires JDK 21 or newer; the Maven wrapper is included.
+Requires JDK 21 or newer; the Maven wrapper is included. `./mvnw verify` also checks the
+formatting (fix it with `./mvnw spotless:apply`) and writes coverage reports to each module's
+`target/site/jacoco`.
 
 ```bash
 ./mvnw install -DskipTests      # flightcheck-cli/target/flightcheck.jar, and flightcheck-junit for your build
