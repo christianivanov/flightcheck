@@ -40,7 +40,8 @@ class SnapshotReaderTest {
         assertThat(snapshot.meta().normalization()).isEqualTo(Normalization.PER_ITERATION);
         assertThat(snapshot.meta().scenarios()).containsExactly(SCENARIO);
         assertThat(snapshot.frame(MetricId.EXCEPTIONS, frame("throwAndCatch"))).isEqualTo(10.0);
-        assertThat(snapshot.global(MetricId.EXCEPTIONS)).hasValueSatisfying(v -> assertThat(v).isGreaterThanOrEqualTo(10.0));
+        assertThat(snapshot.global(MetricId.EXCEPTIONS))
+                .hasValueSatisfying(v -> assertThat(v).isGreaterThanOrEqualTo(10.0));
     }
 
     @Test
@@ -100,8 +101,10 @@ class SnapshotReaderTest {
                 var out = client.getOutputStream();
                 var snapshot = record(10, () -> Workloads.sendOverSocket(out, 3));
 
-                assertThat(snapshot.frame(MetricId.SOCKET_OPS, frame("sendOverSocket"))).isEqualTo(3.0);
-                assertThat(snapshot.frame(MetricId.SOCKET_BYTES, frame("sendOverSocket"))).isEqualTo(3.0);
+                assertThat(snapshot.frame(MetricId.SOCKET_OPS, frame("sendOverSocket")))
+                        .isEqualTo(3.0);
+                assertThat(snapshot.frame(MetricId.SOCKET_BYTES, frame("sendOverSocket")))
+                        .isEqualTo(3.0);
             }
             drain.join(1_000);
         }
@@ -223,7 +226,8 @@ class SnapshotReaderTest {
     }
 
     private static void drain(ServerSocket server) {
-        try (var socket = server.accept(); var in = socket.getInputStream()) {
+        try (var socket = server.accept();
+                var in = socket.getInputStream()) {
             in.transferTo(java.io.OutputStream.nullOutputStream());
         } catch (IOException ignored) {
             // The test closed the connection.

@@ -44,9 +44,8 @@ final class IterationRunner {
         var next = new AtomicInteger();
         var failed = new AtomicBoolean();
         var futures = new ArrayList<Future<Void>>();
-        try (ExecutorService executor = virtualThreads
-                ? Executors.newVirtualThreadPerTaskExecutor()
-                : Executors.newFixedThreadPool(threads)) {
+        try (ExecutorService executor =
+                virtualThreads ? Executors.newVirtualThreadPerTaskExecutor() : Executors.newFixedThreadPool(threads)) {
             for (int t = 0; t < threads; t++) {
                 futures.add(executor.submit(() -> {
                     while (!failed.get() && next.getAndIncrement() < count) {

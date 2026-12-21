@@ -32,9 +32,18 @@ class CompareCommandTest {
         record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
         record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString(), "--app-packages", APP,
-                "--base-label", "main", "--head-label", "PR #7");
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                APP,
+                "--base-label",
+                "main",
+                "--head-label",
+                "PR #7");
 
         assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
         assertThat(result.out())
@@ -56,7 +65,8 @@ class CompareCommandTest {
         Files.copy(Path.of("src/test/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java"), source);
         int line = lineOf(source, "public static void validateWithExceptions");
         Path diff = tmp.resolve("pr.diff");
-        Files.writeString(diff, """
+        Files.writeString(
+                diff, """
                 diff --git a/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java b/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
                 --- a/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
                 +++ b/app/src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java
@@ -65,9 +75,18 @@ class CompareCommandTest {
                 +        for (int i = 0; i < 3; i++) {
                 """.formatted(line, line, Files.readAllLines(source).get(line - 1)));
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString(), "--app-packages", APP,
-                "--git-diff", diff.toString(), "--repo", repo.toString());
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                APP,
+                "--git-diff",
+                diff.toString(),
+                "--repo",
+                repo.toString());
 
         assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
         assertThat(result.out())
@@ -91,8 +110,16 @@ class CompareCommandTest {
         record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
         record("head", RUNS, () -> Checkout.validateWithCheck("ABC"));
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString(), "--app-packages", APP, "--fail-on", "info");
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                APP,
+                "--fail-on",
+                "info");
 
         assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.OK);
         assertThat(result.out()).contains("## ✅ flightcheck · no regressions");
@@ -104,9 +131,20 @@ class CompareCommandTest {
         record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
         Path out = tmp.resolve("report");
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString(), "--app-packages", APP,
-                "--format", "markdown,json", "--output-dir", out.toString(), "--fail-on", "none");
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                APP,
+                "--format",
+                "markdown,json",
+                "--output-dir",
+                out.toString(),
+                "--fail-on",
+                "none");
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.OK);
         assertThat(result.out()).startsWith("❌ critical regressions:");
@@ -119,8 +157,12 @@ class CompareCommandTest {
         record("base", 3, () -> Checkout.validateWithCheck("ABC"));
         record("head", 3, () -> Checkout.validateWithExceptions("ABC"));
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString());
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString());
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.INSUFFICIENT_DATA);
         assertThat(result.out()).contains("Not compared: too few runs.");
@@ -128,8 +170,12 @@ class CompareCommandTest {
 
     @Test
     void missingDirectoriesAreAUsageError() {
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("nope").toString(),
-                "--head", tmp.resolve("nope").toString());
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("nope").toString(),
+                "--head",
+                tmp.resolve("nope").toString());
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.USAGE);
         assertThat(result.err()).contains("Not a directory of recordings");
@@ -142,8 +188,12 @@ class CompareCommandTest {
         Files.writeString(tmp.resolve("base/S.s/run-1.jfr"), "not a recording");
         Files.writeString(tmp.resolve("head/S.s/run-1.jfr"), "not a recording");
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString());
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString());
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.ERROR);
         assertThat(result.err()).contains("run-1.jfr");

@@ -31,7 +31,8 @@ class RunSettingsTest {
 
     @Test
     void rejectsBadValues() {
-        assertThatThrownBy(() -> RunSettings.resolve(Map.of("FLIGHTCHECK_LABEL", "../etc")::get, key -> Optional.empty()))
+        assertThatThrownBy(
+                        () -> RunSettings.resolve(Map.of("FLIGHTCHECK_LABEL", "../etc")::get, key -> Optional.empty()))
                 .isInstanceOf(ExtensionConfigurationException.class)
                 .hasMessageContaining("simple name");
         assertThatThrownBy(() -> RunSettings.resolve(

@@ -15,9 +15,8 @@ class TestTimelineTest {
 
     @Test
     void placesAnEventInTheTestRunningAtThatMoment() {
-        var timeline = new TestTimeline(List.of(
-                execution("B.second", MAIN, 20, 30),
-                execution("A.first", MAIN, 0, 10)));
+        var timeline =
+                new TestTimeline(List.of(execution("B.second", MAIN, 20, 30), execution("A.first", MAIN, 0, 10)));
 
         assertThat(timeline.testAt(at(5), MAIN)).hasValue("A.first");
         assertThat(timeline.testAt(at(20), OTHER)).hasValue("B.second");
@@ -26,7 +25,8 @@ class TestTimelineTest {
 
     @Test
     void leavesOutWhatHappensBetweenTests() {
-        var timeline = new TestTimeline(List.of(execution("A.first", MAIN, 0, 10), execution("B.second", MAIN, 20, 30)));
+        var timeline =
+                new TestTimeline(List.of(execution("A.first", MAIN, 0, 10), execution("B.second", MAIN, 20, 30)));
 
         assertThat(timeline.testAt(at(15), MAIN)).isEmpty();
         assertThat(timeline.testAt(at(-1), MAIN)).isEmpty();
@@ -35,9 +35,8 @@ class TestTimelineTest {
 
     @Test
     void picksTheTestOnTheEventsThreadWhenTestsRunInParallel() {
-        var timeline = new TestTimeline(List.of(
-                execution("A.slow", MAIN, 0, 100),
-                execution("B.quick", WORKER, 40, 50)));
+        var timeline =
+                new TestTimeline(List.of(execution("A.slow", MAIN, 0, 100), execution("B.quick", WORKER, 40, 50)));
 
         assertThat(timeline.testAt(at(45), WORKER)).hasValue("B.quick");
         assertThat(timeline.testAt(at(45), MAIN)).hasValue("A.slow");
@@ -58,9 +57,8 @@ class TestTimelineTest {
 
     @Test
     void treatsOverlappingRunsOfTheSameTestAsThatTest() {
-        var timeline = new TestTimeline(List.of(
-                execution("A.repeated", MAIN, 0, 10),
-                execution("A.repeated", WORKER, 5, 15)));
+        var timeline =
+                new TestTimeline(List.of(execution("A.repeated", MAIN, 0, 10), execution("A.repeated", WORKER, 5, 15)));
 
         assertThat(timeline.testAt(at(7), OTHER)).hasValue("A.repeated");
     }

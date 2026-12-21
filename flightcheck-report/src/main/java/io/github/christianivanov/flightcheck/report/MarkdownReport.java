@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Renders a comparison as the Markdown of a pull request comment: a verdict, one section per
@@ -92,8 +93,8 @@ public final class MarkdownReport {
         addCount(parts, countRegressions(Severity.INFO), "minor", "minor");
         addCount(parts, comparison.improvements().size(), "improvement", "improvements");
         String findings = parts.isEmpty() ? "no significant changes" : String.join(", ", parts);
-        return Format.plural(comparison.scenarios().size(), "scenario") + " compared, `" + context.baseLabel()
-                + "` → `" + context.headLabel() + "`: " + findings + ".";
+        return Format.plural(comparison.scenarios().size(), "scenario") + " compared, `" + context.baseLabel() + "` → `"
+                + context.headLabel() + "`: " + findings + ".";
     }
 
     private static void addCount(List<String> parts, long count, String singular, String plural) {
@@ -107,7 +108,8 @@ public final class MarkdownReport {
     private void scenario(ScenarioComparison scenario) {
         String name = "`" + scenario.scenario() + "`";
         switch (scenario.status()) {
-            case ADDED -> line("### 🆕 " + name + "\nNew in `" + context.headLabel() + "`: nothing to compare it with yet.");
+            case ADDED ->
+                line("### 🆕 " + name + "\nNew in `" + context.headLabel() + "`: nothing to compare it with yet.");
             case REMOVED -> line("### 🗑️ " + name + "\nNot in `" + context.headLabel() + "`: removed or renamed.");
             case INSUFFICIENT_DATA -> line("### ⏳ " + name + "\nNot compared: too few runs.");
             case COMPARED -> compared(scenario);
@@ -119,8 +121,12 @@ public final class MarkdownReport {
     }
 
     private void compared(ScenarioComparison scenario) {
-        var regressions = scenario.findings().stream().filter(f -> f.kind() == Kind.REGRESSION).toList();
-        var improvements = scenario.findings().stream().filter(f -> f.kind() == Kind.IMPROVEMENT).toList();
+        var regressions = scenario.findings().stream()
+                .filter(f -> f.kind() == Kind.REGRESSION)
+                .toList();
+        var improvements = scenario.findings().stream()
+                .filter(f -> f.kind() == Kind.IMPROVEMENT)
+                .toList();
         line("### " + statusEmoji(regressions) + " `" + scenario.scenario() + "`");
         if (scenario.findings().isEmpty()) {
             line("No significant change.");
@@ -163,13 +169,17 @@ public final class MarkdownReport {
     // ------------------------------------------------------------------ one finding, folded
 
     private void details(Finding f) {
-        String subject = f.frame().map(frame -> "<code>" + frame.displayName() + "</code>").orElse("the whole scenario");
+        String subject = f.frame()
+                .map(frame -> "<code>" + frame.displayName() + "</code>")
+                .orElse("the whole scenario");
         line("<details><summary><b>" + f.id() + "</b> · " + f.metric().label() + " in " + subject + "</summary>");
         line("");
         line("| Side | Median | Runs |");
         line("|---|---|---|");
-        line("| " + context.baseLabel() + " | " + Format.value(f, f.baseMedian()) + " | " + Format.values(f, f.baseValues()) + " |");
-        line("| " + context.headLabel() + " | " + Format.value(f, f.headMedian()) + " | " + Format.values(f, f.headValues()) + " |");
+        line("| " + context.baseLabel() + " | " + Format.value(f, f.baseMedian()) + " | "
+                + Format.values(f, f.baseValues()) + " |");
+        line("| " + context.headLabel() + " | " + Format.value(f, f.headMedian()) + " | "
+                + Format.values(f, f.headValues()) + " |");
         line("");
         line(String.join("<br>\n", notes(f)));
         for (CodeHunk hunk : attribution(f).map(Attribution::hunks).orElse(List.of())) {
@@ -186,29 +196,39 @@ public final class MarkdownReport {
 
     private List<String> notes(Finding f) {
         var notes = new ArrayList<String>();
-        notes.add("Mann–Whitney p = " + Format.probability(f.pValue())
-                + ", Benjamini–Hochberg q = " + Format.probability(f.qValue()) + ".");
+        notes.add("Mann–Whitney p = " + Format.probability(f.pValue()) + ", Benjamini–Hochberg q = "
+                + Format.probability(f.qValue()) + ".");
         f.frame().ifPresent(frame -> notes.add("Method: " + declaration(f, frame) + "."));
-        f.leaf().filter(leaf -> !f.frame().map(leaf::equals).orElse(false))
+        f.leaf()
+                .filter(leaf -> !f.frame().map(leaf::equals).orElse(false))
                 .ifPresent(leaf -> notes.add("Mostly inside `" + leaf.displayName() + "`."));
         if (!f.callers().isEmpty()) {
-            notes.add("Called from " + f.callers().stream().sorted().limit(5)
-                    .map(caller -> "`" + caller.displayName() + "`")
-                    .collect(Collectors.joining(", ")) + ".");
+            var firstCallers = f.callers().stream().sorted().limit(5).map(FrameKey::displayName);
+            notes.add("Called from " + asCode(firstCallers) + ".");
         }
-        attribution(f).ifPresent(a -> notes.add(switch (a.kind()) {
-            case DIRECT -> "This method was changed in `" + context.headLabel() + "`.";
-            case CALLEE -> "Unchanged, but called by changed code: "
-                    + a.changedMethods().stream().map(m -> "`" + m + "`").collect(Collectors.joining(", ")) + ".";
-            case UNATTRIBUTED -> "Nothing on its stacks was changed: possibly an indirect effect, or noise.";
-        }));
+        attribution(f).ifPresent(attribution -> notes.add(attributionNote(attribution)));
         return notes;
+    }
+
+    private String attributionNote(Attribution attribution) {
+        return switch (attribution.kind()) {
+            case DIRECT -> "This method was changed in `" + context.headLabel() + "`.";
+            case CALLEE ->
+                "Unchanged, but called by changed code: " + asCode(attribution.changedMethods().stream()) + ".";
+            case UNATTRIBUTED -> "Nothing on its stacks was changed: possibly an indirect effect, or noise.";
+        };
+    }
+
+    /** {@code `A.b`, `C.d`}: names as inline code, comma-separated. */
+    private static String asCode(Stream<String> names) {
+        return names.map(name -> "`" + name + "`").collect(Collectors.joining(", "));
     }
 
     /** {@code `com.acme.OrderMapper#toDto` in `src/.../OrderMapper.java:4-9`}, the file when known. */
     private String declaration(Finding f, FrameKey frame) {
         String method = "`" + frame.className() + "#" + frame.methodName() + "`";
-        String file = attribution(f).flatMap(Attribution::location)
+        String file = attribution(f)
+                .flatMap(Attribution::location)
                 .map(l -> " in `" + l.file() + ":" + l.startLine() + "-" + l.endLine() + "`")
                 .orElse("");
         return method + file;
@@ -262,24 +282,30 @@ public final class MarkdownReport {
         if (runs.getCount() == 0) {
             return Optional.empty();
         }
-        return Optional.of(runs.getMin() == runs.getMax()
-                ? runs.getMin() + " runs per side"
-                : runs.getMin() + "–" + runs.getMax() + " runs per side");
+        return Optional.of(
+                runs.getMin() == runs.getMax()
+                        ? runs.getMin() + " runs per side"
+                        : runs.getMin() + "–" + runs.getMax() + " runs per side");
     }
 
     private long countRegressions(Severity severity) {
-        return comparison.regressions().stream().filter(f -> f.severity() == severity).count();
+        return comparison.regressions().stream()
+                .filter(f -> f.severity() == severity)
+                .count();
     }
 
     /** A compared scenario with nothing to say folds into the closing "no significant change" line. */
     private static boolean needsNoSection(ScenarioComparison scenario) {
-        return scenario.status() == Status.COMPARED && scenario.findings().isEmpty() && scenario.warnings().isEmpty();
+        return scenario.status() == Status.COMPARED
+                && scenario.findings().isEmpty()
+                && scenario.warnings().isEmpty();
     }
 
     /** Worst first: critical, warning, minor; then insufficient, removed, added; clean last. */
     private static List<ScenarioComparison> inReadingOrder(List<ScenarioComparison> scenarios) {
         return scenarios.stream()
-                .sorted(Comparator.comparingInt(MarkdownReport::readingRank).thenComparing(ScenarioComparison::scenario))
+                .sorted(Comparator.comparingInt(MarkdownReport::readingRank)
+                        .thenComparing(ScenarioComparison::scenario))
                 .toList();
     }
 

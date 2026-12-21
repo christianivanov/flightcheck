@@ -17,8 +17,7 @@ final class Statistics {
     /** Up to this many runs in total, p-values are exact; beyond, the normal approximation is used. */
     private static final int EXACT_LIMIT = 60;
 
-    private Statistics() {
-    }
+    private Statistics() {}
 
     /**
      * Result of a Mann–Whitney U test.
@@ -26,8 +25,7 @@ final class Statistics {
      * @param u how many (a, b) pairs have a &gt; b, a tie counting as half a pair
      * @param p two-sided p-value
      */
-    record MannWhitney(double u, double p) {
-    }
+    record MannWhitney(double u, double p) {}
 
     /**
      * Two-sided Mann–Whitney U test: do values in {@code a} tend to be larger or smaller than
@@ -115,8 +113,9 @@ final class Statistics {
             tiedGroupSizes.merge(rank, 1, Integer::sum);
         }
         double tieCorrection = tiedGroupSizes.values().stream()
-                .mapToDouble(t -> (double) t * t * t - t)
-                .sum() / ((double) n * (n - 1));
+                        .mapToDouble(t -> (double) t * t * t - t)
+                        .sum()
+                / ((double) n * (n - 1));
         double varianceU = sizeA * (double) sizeB / 12 * (n + 1 - tieCorrection);
         if (varianceU <= 0) {
             return 1.0; // every value is the same
@@ -131,7 +130,8 @@ final class Statistics {
      * every rank doubled (see the class comment).
      */
     private static int[] doubledRanks(double[] values) {
-        int[] ascending = IntStream.range(0, values.length).boxed()
+        int[] ascending = IntStream.range(0, values.length)
+                .boxed()
                 .sorted(Comparator.comparingDouble(i -> values[i]))
                 .mapToInt(Integer::intValue)
                 .toArray();
@@ -153,14 +153,38 @@ final class Statistics {
         return doubledRanks;
     }
 
+    /**
+     * Coefficients of the polynomial in {@code t} inside the exponent of Numerical Recipes' erfc,
+     * lowest power first.
+     */
+    private static final double[] ERFC_COEFFICIENTS = {
+        -1.26551223,
+        1.00002368,
+        0.37409196,
+        0.09678418,
+        -0.18628806,
+        0.27886807,
+        -1.13520398,
+        1.48851587,
+        -0.82215223,
+        0.17087277
+    };
+
     /** Φ(x), the standard normal CDF, via Numerical Recipes' erfc (absolute error below 1.2e-7). */
     static double standardNormalCdf(double x) {
         double z = Math.abs(x) / Math.sqrt(2);
         double t = 1 / (1 + 0.5 * z);
-        double erfc = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418
-                + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587
-                + t * (-0.82215223 + t * 0.17087277)))))))));
+        double erfc = t * Math.exp(-z * z + polynomial(ERFC_COEFFICIENTS, t));
         return x >= 0 ? 1 - erfc / 2 : erfc / 2;
+    }
+
+    /** {@code c[0] + c[1]·t + c[2]·t² + …}, evaluated from the highest power down (Horner's method). */
+    private static double polynomial(double[] coefficients, double t) {
+        double value = 0;
+        for (int power = coefficients.length - 1; power >= 0; power--) {
+            value = value * t + coefficients[power];
+        }
+        return value;
     }
 
     /**
@@ -179,7 +203,8 @@ final class Statistics {
      */
     static double[] benjaminiHochberg(double[] pValues) {
         int m = pValues.length;
-        int[] ascending = IntStream.range(0, m).boxed()
+        int[] ascending = IntStream.range(0, m)
+                .boxed()
                 .sorted(Comparator.comparingDouble(i -> pValues[i]))
                 .mapToInt(Integer::intValue)
                 .toArray();
@@ -211,7 +236,8 @@ final class Statistics {
         if (mean == 0) {
             return 0;
         }
-        double sumOfSquares = Arrays.stream(values).map(v -> (v - mean) * (v - mean)).sum();
+        double sumOfSquares =
+                Arrays.stream(values).map(v -> (v - mean) * (v - mean)).sum();
         double standardDeviation = Math.sqrt(sumOfSquares / Math.max(1, values.length - 1));
         return standardDeviation / Math.abs(mean);
     }

@@ -12,7 +12,8 @@ import java.util.Optional;
  *                       {@code DIRECT}, its changed callers for {@code CALLEE}
  * @param hunks          the diff of those methods, at most {@value Attributor#MAX_HUNK_LINES} lines each
  */
-public record Attribution(AttributionKind kind, Optional<Location> location, List<String> changedMethods, List<CodeHunk> hunks) {
+public record Attribution(
+        AttributionKind kind, Optional<Location> location, List<String> changedMethods, List<CodeHunk> hunks) {
 
     /**
      * A method's place in the sources.
@@ -21,8 +22,7 @@ public record Attribution(AttributionKind kind, Optional<Location> location, Lis
      * @param startLine first line of the declaration
      * @param endLine   last line of the declaration
      */
-    public record Location(String file, int startLine, int endLine) {
-    }
+    public record Location(String file, int startLine, int endLine) {}
 
     public Attribution {
         changedMethods = List.copyOf(changedMethods);

@@ -21,11 +21,14 @@ public enum Verdict {
     }
 
     public static Verdict of(Comparison comparison) {
-        return comparison.worstSeverity().map(severity -> switch (severity) {
-            case CRITICAL -> FAIL;
-            case WARNING -> WARN;
-            case INFO -> PASS;
-        }).orElse(PASS);
+        return comparison
+                .worstSeverity()
+                .map(severity -> switch (severity) {
+                    case CRITICAL -> FAIL;
+                    case WARNING -> WARN;
+                    case INFO -> PASS;
+                })
+                .orElse(PASS);
     }
 
     public String emoji() {

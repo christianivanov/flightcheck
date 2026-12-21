@@ -33,7 +33,10 @@ import java.util.stream.Stream;
 final class Analysis {
 
     /** Lower case on purpose: picocli shows these names in {@code --help} as users type them. */
-    enum OutputFormat { markdown, json }
+    enum OutputFormat {
+        markdown,
+        json
+    }
 
     static final String MARKDOWN_FILE = "flightcheck-report.md";
     static final String JSON_FILE = "flightcheck-report.json";
@@ -45,8 +48,7 @@ final class Analysis {
      * @param repo        root of the head checkout; paths in the diff are relative to it
      * @param sourceRoots Java source roots relative to {@code repo}; empty to find them
      */
-    record Changes(String unifiedDiff, Path repo, List<Path> sourceRoots) {
-    }
+    record Changes(String unifiedDiff, Path repo, List<Path> sourceRoots) {}
 
     private final Comparison comparison;
     private final Map<String, Attribution> attributions;
@@ -58,13 +60,20 @@ final class Analysis {
         this.context = context;
     }
 
-    static Analysis of(Path baseDir, Path headDir, AnalysisOptions options, Optional<Changes> changes,
-                       String baseLabel, String headLabel) throws IOException {
+    static Analysis of(
+            Path baseDir,
+            Path headDir,
+            AnalysisOptions options,
+            Optional<Changes> changes,
+            String baseLabel,
+            String headLabel)
+            throws IOException {
         var reader = new SnapshotReader(AppPackages.parse(options.appPackages));
         Map<String, List<MetricSnapshot>> baseRuns = RecordingSet.load(baseDir, reader);
         Map<String, List<MetricSnapshot>> headRuns = RecordingSet.load(headDir, reader);
 
-        var comparison = new ComparisonEngine(DiffConfig.defaults().withAlpha(options.alpha)).compare(baseRuns, headRuns);
+        var comparison =
+                new ComparisonEngine(DiffConfig.defaults().withAlpha(options.alpha)).compare(baseRuns, headRuns);
         Map<String, Attribution> attributions = changes.isPresent() ? attribute(comparison, changes.get()) : Map.of();
         var jvm = Jvm.mostCommon(allRuns(baseRuns, headRuns));
         return new Analysis(comparison, attributions, new ReportContext(Main.version(), baseLabel, headLabel, jvm));
@@ -76,7 +85,8 @@ final class Analysis {
         return new Attributor(changes.repo(), roots, diff).attribute(comparison);
     }
 
-    private static List<MetricSnapshot> allRuns(Map<String, List<MetricSnapshot>> base, Map<String, List<MetricSnapshot>> head) {
+    private static List<MetricSnapshot> allRuns(
+            Map<String, List<MetricSnapshot>> base, Map<String, List<MetricSnapshot>> head) {
         return Stream.of(base, head)
                 .flatMap(side -> side.values().stream())
                 .flatMap(List::stream)
@@ -116,7 +126,11 @@ final class Analysis {
     /** One line for a terminal: {@code ❌ critical regressions: 2 findings in 14 scenarios.} */
     String summary() {
         var verdict = Verdict.of(comparison);
-        return "%s %s: %d findings in %d scenarios.".formatted(
-                verdict.emoji(), verdict.description(), comparison.findings().size(), comparison.scenarios().size());
+        return "%s %s: %d findings in %d scenarios."
+                .formatted(
+                        verdict.emoji(),
+                        verdict.description(),
+                        comparison.findings().size(),
+                        comparison.scenarios().size());
     }
 }

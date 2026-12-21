@@ -39,7 +39,8 @@ final class MetricAggregator {
 
     private final Map<MetricId, Double> totals = new EnumMap<>(MetricId.class);
     private final Map<MetricId, Map<FrameKey, Double>> totalsByFrame = new EnumMap<>(MetricId.class);
-    private final Map<MetricId, Map<FrameKey, Map<FrameKey, Double>>> totalsByFrameAndLeaf = new EnumMap<>(MetricId.class);
+    private final Map<MetricId, Map<FrameKey, Map<FrameKey, Double>>> totalsByFrameAndLeaf =
+            new EnumMap<>(MetricId.class);
     private final Map<FrameKey, Set<FrameKey>> callersByFrame = new HashMap<>();
     private long cpuSamples;
 
@@ -66,7 +67,9 @@ final class MetricAggregator {
             case "jdk.JavaExceptionThrow" -> add(event, MetricId.EXCEPTIONS, 1);
             case "jdk.GarbageCollection" -> {
                 addToTotal(MetricId.GC_COUNT, 1);
-                addToTotal(MetricId.GC_PAUSE_NANOS, event.getDuration("sumOfPauses").toNanos());
+                addToTotal(
+                        MetricId.GC_PAUSE_NANOS,
+                        event.getDuration("sumOfPauses").toNanos());
             }
             case "jdk.VirtualThreadPinned" -> {
                 var stack = summarize(event);
@@ -132,7 +135,8 @@ final class MetricAggregator {
         FrameKey frame = stack.appFrame();
         totalsByFrame.computeIfAbsent(metric, m -> new HashMap<>()).merge(frame, value, Double::sum);
         if (stack.leaf() != null) {
-            totalsByFrameAndLeaf.computeIfAbsent(metric, m -> new HashMap<>())
+            totalsByFrameAndLeaf
+                    .computeIfAbsent(metric, m -> new HashMap<>())
                     .computeIfAbsent(frame, f -> new HashMap<>())
                     .merge(stack.leaf(), value, Double::sum);
         }

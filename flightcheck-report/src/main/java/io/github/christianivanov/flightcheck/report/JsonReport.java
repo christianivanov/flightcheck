@@ -19,8 +19,7 @@ public final class JsonReport {
 
     public static final int SCHEMA_VERSION = 1;
 
-    private JsonReport() {
-    }
+    private JsonReport() {}
 
     /**
      * @param attributions how findings relate to the pull request's changes, by finding id; may be empty
@@ -43,7 +42,11 @@ public final class JsonReport {
         config.put("alpha", comparison.config().alpha());
         config.put("minRuns", comparison.config().minRuns());
         root.put("config", config);
-        root.put("scenarios", comparison.scenarios().stream().map(s -> scenario(s, comparison, attributions)).toList());
+        root.put(
+                "scenarios",
+                comparison.scenarios().stream()
+                        .map(s -> scenario(s, comparison, attributions))
+                        .toList());
         return Json.write(root);
     }
 
@@ -55,9 +58,11 @@ public final class JsonReport {
         map.put("baseRuns", scenario.baseRuns());
         map.put("headRuns", scenario.headRuns());
         map.put("warnings", scenario.warnings());
-        map.put("findings", scenario.findings().stream()
-                .map(f -> finding(f, comparison, Optional.ofNullable(attributions.get(f.id()))))
-                .toList());
+        map.put(
+                "findings",
+                scenario.findings().stream()
+                        .map(f -> finding(f, comparison, Optional.ofNullable(attributions.get(f.id()))))
+                        .toList());
         return map;
     }
 
@@ -87,13 +92,18 @@ public final class JsonReport {
     private static Map<String, Object> attribution(Attribution attribution) {
         var map = new LinkedHashMap<String, Object>();
         map.put("kind", attribution.kind());
-        map.put("location", attribution.location().map(l -> {
-            var location = new LinkedHashMap<String, Object>();
-            location.put("file", l.file());
-            location.put("startLine", l.startLine());
-            location.put("endLine", l.endLine());
-            return location;
-        }).orElse(null));
+        map.put(
+                "location",
+                attribution
+                        .location()
+                        .map(l -> {
+                            var location = new LinkedHashMap<String, Object>();
+                            location.put("file", l.file());
+                            location.put("startLine", l.startLine());
+                            location.put("endLine", l.endLine());
+                            return location;
+                        })
+                        .orElse(null));
         map.put("changedMethods", attribution.changedMethods());
         map.put("hunks", attribution.hunks().stream().map(JsonReport::hunk).toList());
         return map;

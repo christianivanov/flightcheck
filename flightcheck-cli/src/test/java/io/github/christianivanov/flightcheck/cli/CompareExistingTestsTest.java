@@ -28,8 +28,14 @@ class CompareExistingTestsTest {
         recordSuite("base", false);
         recordSuite("head", true);
 
-        var result = SnapshotCommandTest.run("compare", "--base", tmp.resolve("base").toString(),
-                "--head", tmp.resolve("head").toString(), "--app-packages", Checkout.class.getPackageName());
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                Checkout.class.getPackageName());
 
         assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
         assertThat(result.out())

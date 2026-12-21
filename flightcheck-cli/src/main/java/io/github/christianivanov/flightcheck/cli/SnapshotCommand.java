@@ -15,8 +15,8 @@ import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
-import picocli.CommandLine.Parameters;
 import picocli.CommandLine.ParameterException;
+import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
 /** {@code flightcheck snapshot}: prints the metrics flightcheck extracts from one recording. */
@@ -32,13 +32,18 @@ final class SnapshotCommand implements Callable<Integer> {
     @Parameters(paramLabel = "<file.jfr>", description = "Recording to read.")
     Path file;
 
-    @Option(names = "--app-packages", paramLabel = "<packages>",
+    @Option(
+            names = "--app-packages",
+            paramLabel = "<packages>",
             description = "Comma-separated packages of your application, e.g. com.acme. "
                     + "Events are attributed to the first frame in them. "
                     + "Default: any class outside the JDK.")
     String appPackages = "";
 
-    @Option(names = "--top", paramLabel = "<n>", defaultValue = "5",
+    @Option(
+            names = "--top",
+            paramLabel = "<n>",
+            defaultValue = "5",
             description = "Frames to show per metric (default: ${DEFAULT-VALUE}).")
     int top;
 
@@ -58,12 +63,21 @@ final class SnapshotCommand implements Callable<Integer> {
         String per = perIteration ? "per iteration" : "per second";
 
         out.printf("%s%n", meta.source());
-        row(out, "scenario", meta.scenarios().isEmpty() ? "(no iteration markers)" : String.join(", ", meta.scenarios()));
+        row(
+                out,
+                "scenario",
+                meta.scenarios().isEmpty() ? "(no iteration markers)" : String.join(", ", meta.scenarios()));
         row(out, "iterations", perIteration ? Long.toString(meta.iterations()) : "none: values are per second");
-        row(out, "measured", String.format(Locale.ROOT, "%.2f s", meta.measured().toMillis() / 1000.0));
+        row(
+                out,
+                "measured",
+                String.format(Locale.ROOT, "%.2f s", meta.measured().toMillis() / 1000.0));
         row(out, "jvm", meta.jvmVersion().isEmpty() ? "unknown" : Jvm.shortName(meta.jvmVersion()));
         if (meta.untimedEvents() > 0) {
-            row(out, "note", meta.untimedEvents() + " events had timestamps before the recording and were counted as measured");
+            row(
+                    out,
+                    "note",
+                    meta.untimedEvents() + " events had timestamps before the recording and were counted as measured");
         }
         if (!AppPackages.parse(appPackages).isConfigured()) {
             row(out, "note", "no --app-packages: libraries count as application code");
@@ -89,10 +103,12 @@ final class SnapshotCommand implements Callable<Integer> {
             out.printf("  %s%n", metric.label());
             var leaves = snapshot.leaves().getOrDefault(metric, Map.of());
             frames.entrySet().stream()
-                    .sorted(Map.Entry.<FrameKey, Double>comparingByValue().reversed()
+                    .sorted(Map.Entry.<FrameKey, Double>comparingByValue()
+                            .reversed()
                             .thenComparing(Map.Entry.comparingByKey()))
                     .limit(top)
-                    .forEach(e -> out.printf("    %12s  %s%s%n",
+                    .forEach(e -> out.printf(
+                            "    %12s  %s%s%n",
                             metric.unit().format(e.getValue()),
                             e.getKey().displayName(),
                             leafSuffix(e.getKey(), leaves.get(e.getKey()))));

@@ -16,7 +16,8 @@ import java.util.List;
 record RunSchedule(int runsPerSide) {
 
     enum Side {
-        BASE("base"), HEAD("head");
+        BASE("base"),
+        HEAD("head");
 
         private final String label;
 
@@ -31,8 +32,7 @@ record RunSchedule(int runsPerSide) {
     }
 
     /** One execution of the test command: the {@code number}-th run of {@code side}. */
-    record Run(Side side, int number) {
-    }
+    record Run(Side side, int number) {}
 
     List<Run> runs() {
         var runs = new ArrayList<Run>();

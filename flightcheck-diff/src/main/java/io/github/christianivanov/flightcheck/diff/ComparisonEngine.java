@@ -45,8 +45,7 @@ public final class ComparisonEngine {
     private static final double NOISY_BASE_CV = 0.25;
 
     /** Regressions first, then by severity, metric and the size of the change. */
-    private static final Comparator<Finding> FINDING_ORDER = Comparator
-            .comparing(Finding::kind)
+    private static final Comparator<Finding> FINDING_ORDER = Comparator.comparing(Finding::kind)
             .thenComparing(Finding::severity, Comparator.reverseOrder())
             .thenComparing(Finding::metric)
             .thenComparing(finding -> finding.frame().isPresent())
@@ -88,8 +87,8 @@ public final class ComparisonEngine {
         }
         var tooFewRuns = whyTooFewRuns(base.size(), head.size());
         if (tooFewRuns.isPresent()) {
-            return new ScenarioComparison(scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(),
-                    List.of(), List.of(tooFewRuns.get()));
+            return new ScenarioComparison(
+                    scenario, Status.INSUFFICIENT_DATA, base.size(), head.size(), List.of(), List.of(tooFewRuns.get()));
         }
 
         var unmeasured = unmeasuredMetrics(base, head);
@@ -110,10 +109,14 @@ public final class ComparisonEngine {
         }
         double smallestP = Statistics.smallestPossibleP(baseRuns, headRuns);
         if (smallestP >= config.alpha()) {
-            return Optional.of(String.format(Locale.ROOT,
+            return Optional.of(String.format(
+                    Locale.ROOT,
                     "with %d base and %d head runs the smallest possible p-value is %.3f, not below α = %s: "
                             + "add runs so that a real difference can be told apart",
-                    baseRuns, headRuns, smallestP, config.alpha()));
+                    baseRuns,
+                    headRuns,
+                    smallestP,
+                    config.alpha()));
         }
         return Optional.empty();
     }
@@ -121,12 +124,18 @@ public final class ComparisonEngine {
     // ---------------------------------------------------------------- material changes
 
     /** A change big enough to matter, waiting for the multiple-testing correction. */
-    private record Candidate(MetricId metric, FrameKey frame, double[] base, double[] head,
-                             double baseMedian, double headMedian, double p) {
-    }
+    private record Candidate(
+            MetricId metric,
+            FrameKey frame,
+            double[] base,
+            double[] head,
+            double baseMedian,
+            double headMedian,
+            double p) {}
 
     /** Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value. */
-    private List<Candidate> materialChanges(List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
+    private List<Candidate> materialChanges(
+            List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
         var candidates = new ArrayList<Candidate>();
         for (MetricId metric : MetricId.values()) {
             if (unmeasured.contains(metric)) {
@@ -183,12 +192,25 @@ public final class ComparisonEngine {
         Severity severity = severity(kind, config.threshold(metric), candidate.baseMedian(), candidate.headMedian());
 
         Optional<FrameKey> frame = Optional.ofNullable(candidate.frame());
-        Optional<FrameKey> leaf = frame.flatMap(f -> dominantLeaf(metric, f, head).or(() -> dominantLeaf(metric, f, base)));
+        Optional<FrameKey> leaf =
+                frame.flatMap(f -> dominantLeaf(metric, f, head).or(() -> dominantLeaf(metric, f, base)));
         Set<FrameKey> callers = frame.isPresent() ? callersSeen(frame.get(), base, head) : Set.of();
 
-        return new Finding("", scenario, kind, severity, metric, frame, leaf, callers,
-                boxed(candidate.base()), boxed(candidate.head()),
-                candidate.baseMedian(), candidate.headMedian(), candidate.p(), q);
+        return new Finding(
+                "",
+                scenario,
+                kind,
+                severity,
+                metric,
+                frame,
+                leaf,
+                callers,
+                boxed(candidate.base()),
+                boxed(candidate.head()),
+                candidate.baseMedian(),
+                candidate.headMedian(),
+                candidate.p(),
+                q);
     }
 
     /**
@@ -255,16 +277,19 @@ public final class ComparisonEngine {
                     .filter(entry -> entry.getValue() == reason)
                     .map(entry -> entry.getKey().label())
                     .toList();
-            reason.warning().filter(warning -> !metrics.isEmpty())
+            reason.warning()
+                    .filter(warning -> !metrics.isEmpty())
                     .ifPresent(warning -> warnings.add(warning + ": " + String.join(", ", metrics)));
         }
         if (!unmeasured.containsKey(MetricId.ALLOC_BYTES)) {
             double variation = Statistics.coefficientOfVariation(
                     values(base, run -> run.global(MetricId.ALLOC_BYTES).orElse(0.0)));
             if (variation > NOISY_BASE_CV) {
-                warnings.add(String.format(Locale.ROOT,
+                warnings.add(String.format(
+                        Locale.ROOT,
                         "base runs disagree on allocation by %.0f %% (coefficient of variation): "
-                                + "the workload may not be deterministic", variation * 100));
+                                + "the workload may not be deterministic",
+                        variation * 100));
             }
         }
         return warnings;
@@ -279,13 +304,15 @@ public final class ComparisonEngine {
         return unmeasured;
     }
 
-    private static SortedSet<FrameKey> framesSeen(MetricId metric, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+    private static SortedSet<FrameKey> framesSeen(
+            MetricId metric, List<MetricSnapshot> base, List<MetricSnapshot> head) {
         var frames = new TreeSet<FrameKey>();
         allRuns(base, head).forEach(run -> frames.addAll(run.frames(metric).keySet()));
         return frames;
     }
 
-    private static SortedSet<FrameKey> callersSeen(FrameKey frame, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+    private static SortedSet<FrameKey> callersSeen(
+            FrameKey frame, List<MetricSnapshot> base, List<MetricSnapshot> head) {
         var callers = new TreeSet<FrameKey>();
         allRuns(base, head).forEach(run -> callers.addAll(run.callers().getOrDefault(frame, Set.of())));
         return callers;
@@ -300,8 +327,13 @@ public final class ComparisonEngine {
             for (var finding : scenario.findings()) {
                 findings.add(finding.withId("F" + next++));
             }
-            numbered.add(new ScenarioComparison(scenario.scenario(), scenario.status(),
-                    scenario.baseRuns(), scenario.headRuns(), findings, scenario.warnings()));
+            numbered.add(new ScenarioComparison(
+                    scenario.scenario(),
+                    scenario.status(),
+                    scenario.baseRuns(),
+                    scenario.headRuns(),
+                    findings,
+                    scenario.warnings()));
         }
         return numbered;
     }

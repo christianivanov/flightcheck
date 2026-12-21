@@ -27,9 +27,7 @@ public enum Unit {
             scaled /= 1024;
             unit++;
         }
-        return unit == 0
-                ? trimmed(scaled) + " B"
-                : String.format(Locale.ROOT, "%.1f %s", scaled, units[unit]);
+        return unit == 0 ? trimmed(scaled) + " B" : String.format(Locale.ROOT, "%.1f %s", scaled, units[unit]);
     }
 
     private static String nanos(double value) {

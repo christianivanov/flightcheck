@@ -62,7 +62,20 @@ public record Finding(
     }
 
     Finding withId(String newId) {
-        return new Finding(newId, scenario, kind, severity, metric, frame, leaf, callers, baseValues, headValues,
-                baseMedian, headMedian, pValue, qValue);
+        return new Finding(
+                newId,
+                scenario,
+                kind,
+                severity,
+                metric,
+                frame,
+                leaf,
+                callers,
+                baseValues,
+                headValues,
+                baseMedian,
+                headMedian,
+                pValue,
+                qValue);
     }
 }

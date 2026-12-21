@@ -14,8 +14,7 @@ import java.util.stream.Collectors;
 /** Text shared by the report formats. */
 final class Format {
 
-    private Format() {
-    }
+    private Format() {}
 
     /** {@code +950 %}, {@code −75 %}, or {@code new} when the base was zero. */
     static String relativeChange(Finding finding) {
@@ -51,8 +50,10 @@ final class Format {
      * pull request changed is on its stacks.
      */
     static Reliability confidence(Finding finding, Comparison comparison, Optional<Attribution> attribution) {
-        Reliability reliability = comparison.config().threshold(finding.metric()).reliability();
-        boolean unattributed = attribution.map(a -> a.kind() == AttributionKind.UNATTRIBUTED).orElse(false);
+        Reliability reliability =
+                comparison.config().threshold(finding.metric()).reliability();
+        boolean unattributed =
+                attribution.map(a -> a.kind() == AttributionKind.UNATTRIBUTED).orElse(false);
         if (!unattributed) {
             return reliability;
         }

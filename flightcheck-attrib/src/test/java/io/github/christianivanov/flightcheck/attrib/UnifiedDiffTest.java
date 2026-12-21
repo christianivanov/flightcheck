@@ -40,7 +40,9 @@ class UnifiedDiffTest {
 
     @Test
     void tracksAddedLinesAndRemovalsInNewFileNumbers() {
-        var change = UnifiedDiff.parse(DIFF).file("src/main/java/com/acme/OrderMapper.java").orElseThrow();
+        var change = UnifiedDiff.parse(DIFF)
+                .file("src/main/java/com/acme/OrderMapper.java")
+                .orElseThrow();
 
         assertThat(change.added()).containsExactly(11, 12);
         assertThat(change.deletions()).containsExactly(11, 42);
@@ -53,28 +55,39 @@ class UnifiedDiffTest {
     void aHunkHeaderWithWrongCountsDoesNotSwallowTheNextHunk() {
         String miscounted = DIFF.replace("@@ -10,5 +10,6 @@", "@@ -10,9 +10,9 @@");
 
-        var change = UnifiedDiff.parse(miscounted).file("src/main/java/com/acme/OrderMapper.java").orElseThrow();
+        var change = UnifiedDiff.parse(miscounted)
+                .file("src/main/java/com/acme/OrderMapper.java")
+                .orElseThrow();
 
         assertThat(change.hunks()).hasSize(2);
     }
 
     @Test
     void knowsWhichLineRangesWereTouched() {
-        var change = UnifiedDiff.parse(DIFF).file("src/main/java/com/acme/OrderMapper.java").orElseThrow();
+        var change = UnifiedDiff.parse(DIFF)
+                .file("src/main/java/com/acme/OrderMapper.java")
+                .orElseThrow();
 
         assertThat(change.touches(10, 14)).as("toDto").isTrue();
-        assertThat(change.touches(41, 43)).as("unchanged(): its body lost a line").isTrue();
+        assertThat(change.touches(41, 43))
+                .as("unchanged(): its body lost a line")
+                .isTrue();
         assertThat(change.touches(20, 30)).isFalse();
-        assertThat(change.touches(42, 50)).as("a removal right before a range belongs to what precedes it").isFalse();
+        assertThat(change.touches(42, 50))
+                .as("a removal right before a range belongs to what precedes it")
+                .isFalse();
     }
 
     @Test
     void includesNewFilesAndLeavesOutDeletedOnes() {
         var diff = UnifiedDiff.parse(DIFF);
 
-        assertThat(diff.files()).containsOnlyKeys(
-                "src/main/java/com/acme/OrderMapper.java", "src/main/java/com/acme/NewThing.java");
-        assertThat(diff.file("src/main/java/com/acme/NewThing.java").orElseThrow().added()).containsExactly(1, 2);
+        assertThat(diff.files())
+                .containsOnlyKeys("src/main/java/com/acme/OrderMapper.java", "src/main/java/com/acme/NewThing.java");
+        assertThat(diff.file("src/main/java/com/acme/NewThing.java")
+                        .orElseThrow()
+                        .added())
+                .containsExactly(1, 2);
     }
 
     @Test

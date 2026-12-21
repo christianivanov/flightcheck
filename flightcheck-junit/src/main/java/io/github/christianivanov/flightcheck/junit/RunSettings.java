@@ -33,11 +33,12 @@ record RunSettings(String label, int run, Path outputDir) {
      * @param parameters JUnit configuration parameter lookup
      */
     static RunSettings resolve(Function<String, String> env, Function<String, Optional<String>> parameters) {
-        return find(env, parameters).orElseThrow(() -> new ExtensionConfigurationException(
-                "flightcheck scenarios record a side of a comparison, but no side was given. "
-                        + "Run them with `flightcheck run`, or set " + LABEL_ENV + "=base|head "
-                        + "(or -D" + LABEL_PARAMETER + "=...). To keep them out of your regular "
-                        + "build, exclude the JUnit tag '" + FlightcheckScenario.TAG + "'."));
+        return find(env, parameters)
+                .orElseThrow(() -> new ExtensionConfigurationException(
+                        "flightcheck scenarios record a side of a comparison, but no side was given. "
+                                + "Run them with `flightcheck run`, or set " + LABEL_ENV + "=base|head "
+                                + "(or -D" + LABEL_PARAMETER + "=...). To keep them out of your regular "
+                                + "build, exclude the JUnit tag '" + FlightcheckScenario.TAG + "'."));
     }
 
     /** Reads the settings, environment variables first; empty when no side was given, so nothing records. */
@@ -52,7 +53,9 @@ record RunSettings(String label, int run, Path outputDir) {
                     LABEL_ENV + " must be a simple name such as base or head, not '" + label + "'");
         }
 
-        int run = lookup(env, parameters, RUN_ENV, RUN_PARAMETER).map(RunSettings::parseRun).orElse(1);
+        int run = lookup(env, parameters, RUN_ENV, RUN_PARAMETER)
+                .map(RunSettings::parseRun)
+                .orElse(1);
         Path outputDir = lookup(env, parameters, OUTPUT_DIR_ENV, OUTPUT_DIR_PARAMETER)
                 .map(Path::of)
                 .orElseGet(RunSettings::defaultOutputDir);
@@ -90,11 +93,16 @@ record RunSettings(String label, int run, Path outputDir) {
 
     /** Whether to record ordinary tests: on unless {@value #TESTS_ENV} or {@value #TESTS_PARAMETER} is false. */
     static boolean recordsTests(Function<String, String> env, Function<String, Optional<String>> parameters) {
-        return lookup(env, parameters, TESTS_ENV, TESTS_PARAMETER).map(value -> !value.equalsIgnoreCase("false")).orElse(true);
+        return lookup(env, parameters, TESTS_ENV, TESTS_PARAMETER)
+                .map(value -> !value.equalsIgnoreCase("false"))
+                .orElse(true);
     }
 
     private static Optional<String> lookup(
-            Function<String, String> env, Function<String, Optional<String>> parameters, String envName, String parameter) {
+            Function<String, String> env,
+            Function<String, Optional<String>> parameters,
+            String envName,
+            String parameter) {
         return Optional.ofNullable(env.apply(envName))
                 .or(() -> parameters.apply(parameter))
                 .map(String::strip)

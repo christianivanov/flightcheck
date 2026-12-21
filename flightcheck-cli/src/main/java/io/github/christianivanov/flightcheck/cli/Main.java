@@ -17,7 +17,8 @@ import picocli.CommandLine.Command;
             "1:A regression at or above --fail-on.",
             "2:Invalid usage.",
             "3:Some scenario had too few runs to compare.",
-            "4:Unexpected error, such as an unreadable recording."})
+            "4:Unexpected error, such as an unreadable recording."
+        })
 public final class Main {
 
     /** Exit code for invalid usage; picocli's default, documented in the README. */

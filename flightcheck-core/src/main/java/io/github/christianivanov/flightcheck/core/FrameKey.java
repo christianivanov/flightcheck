@@ -11,8 +11,7 @@ import jdk.jfr.consumer.RecordedMethod;
  * @param methodName method name, {@code <init>} for constructors
  * @param descriptor JVM method descriptor, for example {@code (Ljava/lang/String;)V}
  */
-public record FrameKey(String className, String methodName, String descriptor)
-        implements Comparable<FrameKey> {
+public record FrameKey(String className, String methodName, String descriptor) implements Comparable<FrameKey> {
 
     private static final Comparator<FrameKey> ORDER = Comparator.comparing(FrameKey::className)
             .thenComparing(FrameKey::methodName)

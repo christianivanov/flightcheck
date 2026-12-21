@@ -31,7 +31,8 @@ class SnapshotCommandTest {
             recording.dump(file);
         }
 
-        var result = run("snapshot", file.toString(), "--app-packages", getClass().getPackageName());
+        var result =
+                run("snapshot", file.toString(), "--app-packages", getClass().getPackageName());
 
         assertThat(result.exitCode()).isZero();
         assertThat(result.out())
@@ -59,8 +60,7 @@ class SnapshotCommandTest {
         }
     }
 
-    record Result(int exitCode, String out, String err) {
-    }
+    record Result(int exitCode, String out, String err) {}
 
     static Result run(String... args) {
         var out = new StringWriter();

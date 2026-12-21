@@ -5,8 +5,7 @@ public final class Checkout {
 
     public static volatile Object sink;
 
-    private Checkout() {
-    }
+    private Checkout() {}
 
     /** main: validates with a check. */
     public static void validateWithCheck(String code) {

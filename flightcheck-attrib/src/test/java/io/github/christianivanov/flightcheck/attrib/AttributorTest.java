@@ -26,9 +26,11 @@ class AttributorTest {
 
     private static final String SOURCES = "src/main/java/com/acme/";
 
-    private static final FrameKey TO_DTO = new FrameKey("com.acme.OrderMapper", "toDto", "(Lcom/acme/Order;)Ljava/lang/String;");
+    private static final FrameKey TO_DTO =
+            new FrameKey("com.acme.OrderMapper", "toDto", "(Lcom/acme/Order;)Ljava/lang/String;");
     private static final FrameKey FORMAT = new FrameKey("com.acme.Money", "format", "(J)Ljava/lang/String;");
-    private static final FrameKey LIST_ORDERS = new FrameKey("com.acme.OrderController", "listOrders", "()Ljava/util/List;");
+    private static final FrameKey LIST_ORDERS =
+            new FrameKey("com.acme.OrderController", "listOrders", "()Ljava/util/List;");
     private static final FrameKey AUDIT = new FrameKey("com.acme.Audit", "record", "(Ljava/lang/String;)V");
 
     @TempDir
@@ -111,14 +113,21 @@ class AttributorTest {
                 """);
         String diff = git("diff");
 
-        var comparison = new Comparison(List.of(new ScenarioComparison("Orders.list", ScenarioComparison.Status.COMPARED, 5, 5,
-                List.of(
-                        finding("F1", Optional.empty(), Set.of()),
-                        finding("F2", Optional.of(TO_DTO), Set.of(LIST_ORDERS)),
-                        finding("F3", Optional.of(FORMAT), Set.of(TO_DTO, LIST_ORDERS)),
-                        finding("F4", Optional.of(AUDIT), Set.of())),
-                List.of())), DiffConfig.defaults());
-        attributions = new Attributor(repo, List.of(Path.of("src/main/java")), UnifiedDiff.parse(diff)).attribute(comparison);
+        var comparison = new Comparison(
+                List.of(new ScenarioComparison(
+                        "Orders.list",
+                        ScenarioComparison.Status.COMPARED,
+                        5,
+                        5,
+                        List.of(
+                                finding("F1", Optional.empty(), Set.of()),
+                                finding("F2", Optional.of(TO_DTO), Set.of(LIST_ORDERS)),
+                                finding("F3", Optional.of(FORMAT), Set.of(TO_DTO, LIST_ORDERS)),
+                                finding("F4", Optional.of(AUDIT), Set.of())),
+                        List.of())),
+                DiffConfig.defaults());
+        attributions =
+                new Attributor(repo, List.of(Path.of("src/main/java")), UnifiedDiff.parse(diff)).attribute(comparison);
     }
 
     @Test
@@ -129,7 +138,8 @@ class AttributorTest {
         assertThat(attribution.changedMethods()).containsExactly("OrderMapper.toDto");
         assertThat(attribution.location()).contains(new Attribution.Location(SOURCES + "OrderMapper.java", 4, 9));
         assertThat(attribution.hunks()).singleElement().satisfies(hunk -> {
-            assertThat(hunk.diff()).contains("-        return order.id() + \":\" + Money.format(order.total());")
+            assertThat(hunk.diff())
+                    .contains("-        return order.id() + \":\" + Money.format(order.total());")
                     .contains("+        result += order.id();");
             assertThat(hunk.reference()).startsWith("hunk:OrderMapper.java:");
         });
@@ -141,8 +151,10 @@ class AttributorTest {
 
         assertThat(attribution.kind()).isEqualTo(AttributionKind.CALLEE);
         assertThat(attribution.changedMethods()).containsExactly("OrderController.listOrders", "OrderMapper.toDto");
-        assertThat(attribution.location()).hasValueSatisfying(l -> assertThat(l.file()).endsWith("Money.java"));
-        assertThat(attribution.hunks()).hasSize(2)
+        assertThat(attribution.location())
+                .hasValueSatisfying(l -> assertThat(l.file()).endsWith("Money.java"));
+        assertThat(attribution.hunks())
+                .hasSize(2)
                 .anySatisfy(hunk -> assertThat(hunk.diff()).contains("+            Money.format(order.total());"));
     }
 
@@ -161,8 +173,21 @@ class AttributorTest {
     }
 
     private static Finding finding(String id, Optional<FrameKey> frame, Set<FrameKey> callers) {
-        return new Finding(id, "Orders.list", Finding.Kind.REGRESSION, Severity.WARNING, MetricId.ALLOC_BYTES, frame,
-                Optional.empty(), callers, List.of(1.0), List.of(2.0), 1, 2, 0.01, 0.02);
+        return new Finding(
+                id,
+                "Orders.list",
+                Finding.Kind.REGRESSION,
+                Severity.WARNING,
+                MetricId.ALLOC_BYTES,
+                frame,
+                Optional.empty(),
+                callers,
+                List.of(1.0),
+                List.of(2.0),
+                1,
+                2,
+                0.01,
+                0.02);
     }
 
     private void write(String file, String content) throws IOException {

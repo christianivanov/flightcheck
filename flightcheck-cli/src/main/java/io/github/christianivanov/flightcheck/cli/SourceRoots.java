@@ -16,8 +16,7 @@ final class SourceRoots {
     private static final Path MAIN_JAVA = Path.of("src", "main", "java");
     private static final Set<String> SKIPPED = Set.of(".git", "target", "build", "node_modules", ".gradle", ".idea");
 
-    private SourceRoots() {
-    }
+    private SourceRoots() {}
 
     /** Every {@code src/main/java} under {@code repo}, relative to it, outside build output. */
     static List<Path> discover(Path repo) throws IOException {

@@ -33,8 +33,7 @@ class FlightcheckExtensionTest {
 
     /** Emitted by the fixture steps, so a recording shows which calls happened while it ran. */
     @Name("flightcheck.test.StepCalled")
-    static final class StepCalled extends Event {
-    }
+    static final class StepCalled extends Event {}
 
     // ------------------------------------------------------------------ fixtures
 
@@ -99,12 +98,10 @@ class FlightcheckExtensionTest {
         }
 
         @ScenarioStep
-        void first() {
-        }
+        void first() {}
 
         @ScenarioStep
-        void second() {
-        }
+        void second() {}
 
         @Test
         void plainTest() {
@@ -115,8 +112,7 @@ class FlightcheckExtensionTest {
     @FlightcheckScenario(iterations = 0)
     static class InvalidScenario {
         @ScenarioStep
-        void step() {
-        }
+        void step() {}
     }
 
     // ------------------------------------------------------------------ tests
@@ -125,16 +121,23 @@ class FlightcheckExtensionTest {
     void runsWarmupUnrecordedThenRecordsExactlyTheIterations() throws Exception {
         CountingScenario.calls.set(0);
 
-        run(CountingScenario.class, "base", 3).testEvents().assertStatistics(s -> s.succeeded(1).failed(0));
+        run(CountingScenario.class, "base", 3)
+                .testEvents()
+                .assertStatistics(s -> s.succeeded(1).failed(0));
 
         assertThat(CountingScenario.calls).hasValue(7 + 25);
         var file = out.resolve("base/CountingScenario.step/run-3.jfr");
         assertThat(file).exists();
         var events = RecordingFile.readAllEvents(file);
-        assertThat(count(events, "flightcheck.test.StepCalled")).as("step calls inside the recording").isEqualTo(25);
+        assertThat(count(events, "flightcheck.test.StepCalled"))
+                .as("step calls inside the recording")
+                .isEqualTo(25);
         assertThat(count(events, Flightcheck.ITERATION_EVENT)).isEqualTo(25);
-        assertThat(events.stream().filter(e -> e.getEventType().getName().equals(Flightcheck.ITERATION_EVENT))
-                .map(e -> e.getString("scenario")).distinct()).containsExactly("CountingScenario.step");
+        assertThat(events.stream()
+                        .filter(e -> e.getEventType().getName().equals(Flightcheck.ITERATION_EVENT))
+                        .map(e -> e.getString("scenario"))
+                        .distinct())
+                .containsExactly("CountingScenario.step");
     }
 
     @Test
@@ -149,7 +152,8 @@ class FlightcheckExtensionTest {
         var events = RecordingFile.readAllEvents(out.resolve("head/ConcurrentScenario.step/run-1.jfr"));
         assertThat(count(events, Flightcheck.ITERATION_EVENT)).isEqualTo(400);
         Set<Long> recordedThreads = new HashSet<>();
-        events.stream().filter(e -> e.getEventType().getName().equals(Flightcheck.ITERATION_EVENT))
+        events.stream()
+                .filter(e -> e.getEventType().getName().equals(Flightcheck.ITERATION_EVENT))
                 .forEach(e -> recordedThreads.add(e.getThread().getJavaThreadId()));
         assertThat(recordedThreads).hasSizeGreaterThan(1);
     }
@@ -167,8 +171,15 @@ class FlightcheckExtensionTest {
     void aFailingStepFailsTheTestAndWritesNoRecording() {
         FailingScenario.calls.set(0);
 
-        run(FailingScenario.class, "base", 1).testEvents().assertThatEvents().haveExactly(1,
-                event(test("step"), finishedWithFailure(instanceOf(IllegalStateException.class), message("boom on purpose"))));
+        run(FailingScenario.class, "base", 1)
+                .testEvents()
+                .assertThatEvents()
+                .haveExactly(
+                        1,
+                        event(
+                                test("step"),
+                                finishedWithFailure(
+                                        instanceOf(IllegalStateException.class), message("boom on purpose"))));
 
         assertThat(out.resolve("base/FailingScenario.step/run-1.jfr")).doesNotExist();
     }
@@ -181,9 +192,12 @@ class FlightcheckExtensionTest {
         run(TwoStepsAndATestScenario.class, "base", 1).testEvents().assertStatistics(s -> s.succeeded(3));
 
         assertThat(out.resolve("base/TwoStepsAndATestScenario.first/run-1.jfr")).exists();
-        assertThat(out.resolve("base/TwoStepsAndATestScenario.second/run-1.jfr")).exists();
+        assertThat(out.resolve("base/TwoStepsAndATestScenario.second/run-1.jfr"))
+                .exists();
         assertThat(TwoStepsAndATestScenario.plainTestCalls).hasValue(1);
-        assertThat(TwoStepsAndATestScenario.beforeEachCalls).as("once per test, not per iteration").hasValue(3);
+        assertThat(TwoStepsAndATestScenario.beforeEachCalls)
+                .as("once per test, not per iteration")
+                .hasValue(3);
     }
 
     @Test
@@ -195,8 +209,15 @@ class FlightcheckExtensionTest {
                 .configurationParameter(RunSettings.OUTPUT_DIR_PARAMETER, out.toString())
                 .execute();
 
-        results.testEvents().assertThatEvents().haveExactly(1, event(test("step"), finishedWithFailure(
-                instanceOf(ExtensionConfigurationException.class), message(m -> m.contains("FLIGHTCHECK_LABEL")))));
+        results.testEvents()
+                .assertThatEvents()
+                .haveExactly(
+                        1,
+                        event(
+                                test("step"),
+                                finishedWithFailure(
+                                        instanceOf(ExtensionConfigurationException.class),
+                                        message(m -> m.contains("FLIGHTCHECK_LABEL")))));
         assertThat(CountingScenario.calls).as("nothing runs without a label").hasValue(0);
         try (var files = Files.list(out)) {
             assertThat(files).isEmpty();
@@ -205,8 +226,16 @@ class FlightcheckExtensionTest {
 
     @Test
     void rejectsInvalidAttributes() {
-        run(InvalidScenario.class, "base", 1).testEvents().assertThatEvents().haveExactly(1, event(test("step"),
-                finishedWithFailure(instanceOf(ExtensionConfigurationException.class), message(m -> m.contains("iterations")))));
+        run(InvalidScenario.class, "base", 1)
+                .testEvents()
+                .assertThatEvents()
+                .haveExactly(
+                        1,
+                        event(
+                                test("step"),
+                                finishedWithFailure(
+                                        instanceOf(ExtensionConfigurationException.class),
+                                        message(m -> m.contains("iterations")))));
     }
 
     @Test
@@ -231,6 +260,8 @@ class FlightcheckExtensionTest {
     }
 
     private static long count(List<RecordedEvent> events, String name) {
-        return events.stream().filter(e -> e.getEventType().getName().equals(name)).count();
+        return events.stream()
+                .filter(e -> e.getEventType().getName().equals(name))
+                .count();
     }
 }

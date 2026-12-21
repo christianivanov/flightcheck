@@ -10,10 +10,11 @@ class RunScheduleTest {
 
     @Test
     void sidesTakeTurnsAndEachRoundStartsWithTheSideThePreviousEndedWith() {
-        assertThat(new RunSchedule(3).runs()).containsExactly(
-                new Run(Side.BASE, 1), new Run(Side.HEAD, 1),
-                new Run(Side.HEAD, 2), new Run(Side.BASE, 2),
-                new Run(Side.BASE, 3), new Run(Side.HEAD, 3));
+        assertThat(new RunSchedule(3).runs())
+                .containsExactly(
+                        new Run(Side.BASE, 1), new Run(Side.HEAD, 1),
+                        new Run(Side.HEAD, 2), new Run(Side.BASE, 2),
+                        new Run(Side.BASE, 3), new Run(Side.HEAD, 3));
     }
 
     @Test

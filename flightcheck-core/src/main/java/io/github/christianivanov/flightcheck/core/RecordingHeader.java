@@ -74,8 +74,7 @@ final class RecordingHeader {
     private final List<TestExecution> testExecutions = new ArrayList<>();
     private final Map<String, Instant> earliestEndByMetricEventType = new HashMap<>();
 
-    private RecordingHeader() {
-    }
+    private RecordingHeader() {}
 
     static RecordingHeader read(Path file) throws IOException {
         var header = new RecordingHeader();
@@ -105,7 +104,8 @@ final class RecordingHeader {
             case "jdk.ObjectAllocationSample" -> {
                 var thread = event.getThread();
                 if (thread != null) {
-                    firstAllocationSampleByThread.merge(thread.getId(), event.getStartTime(), RecordingHeader::earliest);
+                    firstAllocationSampleByThread.merge(
+                            thread.getId(), event.getStartTime(), RecordingHeader::earliest);
                 }
             }
             default -> {

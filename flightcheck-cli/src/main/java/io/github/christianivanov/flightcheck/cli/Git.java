@@ -97,10 +97,12 @@ final class Git {
         // nobody is reading yet.
         Path errors = Files.createTempFile("flightcheck-git-", ".log");
         try {
-            var process = new ProcessBuilder(command).redirectError(errors.toFile()).start();
+            var process =
+                    new ProcessBuilder(command).redirectError(errors.toFile()).start();
             String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             if (waitFor(process) != 0) {
-                String message = Files.readString(errors, StandardCharsets.UTF_8).strip();
+                String message =
+                        Files.readString(errors, StandardCharsets.UTF_8).strip();
                 throw new GitException("git " + String.join(" ", arguments) + " failed: " + message);
             }
             return out;

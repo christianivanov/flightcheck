@@ -24,7 +24,8 @@ import org.junit.platform.launcher.core.LauncherFactory;
  */
 class RunCommandTest {
 
-    private static final String CHECKOUT_SOURCE = "src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java";
+    private static final String CHECKOUT_SOURCE =
+            "src/main/java/io/github/christianivanov/flightcheck/cli/app/Checkout.java";
     private static final String VARIANT_FILE = "variant.txt";
     private static final String TESTS = "RunCommandTest$CheckoutTests.";
 
@@ -90,9 +91,7 @@ class RunCommandTest {
         var result = run("--runs", "4", "--command", "echo the build broke; exit 3");
 
         assertThat(result.exitCode()).isEqualTo(ExitCode.ERROR);
-        assertThat(result.err())
-                .contains("the build broke")
-                .contains("The tests failed on base, run 1 (exit code 3)");
+        assertThat(result.err()).contains("the build broke").contains("The tests failed on base, run 1 (exit code 3)");
     }
 
     @Test
@@ -122,7 +121,8 @@ class RunCommandTest {
     // ---------------------------------------------------------------- helpers
 
     private SnapshotCommandTest.Result run(String... options) {
-        var args = new ArrayList<>(List.of("run", "--project-dir", repo.toString(), "--output-dir", results.toString()));
+        var args =
+                new ArrayList<>(List.of("run", "--project-dir", repo.toString(), "--output-dir", results.toString()));
         args.addAll(List.of(options));
         return SnapshotCommandTest.run(args.toArray(String[]::new));
     }
@@ -130,16 +130,25 @@ class RunCommandTest {
     /** Starts {@link SuiteMain} in a fresh JVM with this test's classpath, given in an argument file to spare the shell. */
     private String suiteCommand() throws IOException {
         Path argumentFile = tmp.resolve("java-arguments");
-        Files.writeString(argumentFile, String.join("\n",
-                "-cp", "\"" + System.getProperty("java.class.path") + "\"",
-                SuiteMain.class.getName()));
+        Files.writeString(
+                argumentFile,
+                String.join(
+                        "\n", "-cp", "\"" + System.getProperty("java.class.path") + "\"", SuiteMain.class.getName()));
         Path java = Path.of(System.getProperty("java.home"), "bin", "java");
         return "'" + java + "' @'" + argumentFile + "'";
     }
 
     private String git(String... args) throws Exception {
-        var command = new ArrayList<>(List.of("git", "-C", repo.toString(),
-                "-c", "user.name=flightcheck", "-c", "user.email=flightcheck@example.com", "-c", "commit.gpgsign=false"));
+        var command = new ArrayList<>(List.of(
+                "git",
+                "-C",
+                repo.toString(),
+                "-c",
+                "user.name=flightcheck",
+                "-c",
+                "user.email=flightcheck@example.com",
+                "-c",
+                "commit.gpgsign=false"));
         command.addAll(List.of(args));
         var process = new ProcessBuilder(command).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -152,7 +161,9 @@ class RunCommandTest {
 
         public static void main(String[] args) throws IOException {
             CheckoutTests.pullRequest = Files.readString(Path.of(VARIANT_FILE)).equals("pull-request");
-            var request = LauncherDiscoveryRequestBuilder.request().selectors(selectClass(CheckoutTests.class)).build();
+            var request = LauncherDiscoveryRequestBuilder.request()
+                    .selectors(selectClass(CheckoutTests.class))
+                    .build();
             LauncherFactory.create().execute(request);
         }
     }

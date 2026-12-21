@@ -35,7 +35,8 @@ public final class FlightcheckExtension implements InvocationInterceptor {
     public void interceptTestMethod(
             Invocation<Void> invocation,
             ReflectiveInvocationContext<Method> invocationContext,
-            ExtensionContext context) throws Throwable {
+            ExtensionContext context)
+            throws Throwable {
         Method method = invocationContext.getExecutable();
         if (!AnnotationSupport.isAnnotated(method, ScenarioStep.class)) {
             invocation.proceed();
@@ -45,8 +46,8 @@ public final class FlightcheckExtension implements InvocationInterceptor {
         invocation.skip();
 
         var scenario = AnnotationSupport.findAnnotation(context.getRequiredTestClass(), FlightcheckScenario.class)
-                .orElseThrow(() -> new ExtensionConfigurationException(
-                        "@ScenarioStep " + method.getName() + " must be in a class annotated with @FlightcheckScenario"));
+                .orElseThrow(() -> new ExtensionConfigurationException("@ScenarioStep " + method.getName()
+                        + " must be in a class annotated with @FlightcheckScenario"));
         validate(scenario);
         var settings = RunSettings.resolve(System::getenv, context::getConfigurationParameter);
         var configuration = configuration(scenario.settings());

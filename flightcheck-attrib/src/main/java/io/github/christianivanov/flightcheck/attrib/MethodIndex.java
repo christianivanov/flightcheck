@@ -67,7 +67,8 @@ final class MethodIndex {
 
     /** Indexes the given source files; files that do not parse are skipped. */
     static MethodIndex of(List<Path> files) throws IOException {
-        var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
+        var parser =
+                new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
         var methods = new ArrayList<Method>();
         for (Path file : files) {
             // Not Files.readString, which throws on a file that is not UTF-8: bytes it cannot
@@ -80,7 +81,8 @@ final class MethodIndex {
     }
 
     private static void collect(CompilationUnit unit, Path file, List<Method> out) {
-        String pkg = unit.getPackageDeclaration().map(p -> p.getNameAsString() + ".").orElse("");
+        String pkg =
+                unit.getPackageDeclaration().map(p -> p.getNameAsString() + ".").orElse("");
         for (TypeDeclaration<?> type : unit.getTypes()) {
             collect(type, pkg + type.getNameAsString(), file, out);
         }
@@ -91,9 +93,10 @@ final class MethodIndex {
             switch (member) {
                 case MethodDeclaration m -> out.add(method(binaryName, m.getNameAsString(), m, file));
                 case ConstructorDeclaration c -> out.add(method(binaryName, "<init>", c, file));
-                case InitializerDeclaration i when i.isStatic() ->
-                        out.add(new Method(binaryName, "<clinit>", List.of(), file, begin(i), end(i)));
-                case TypeDeclaration<?> nested -> collect(nested, binaryName + "$" + nested.getNameAsString(), file, out);
+                case InitializerDeclaration i
+                when i.isStatic() -> out.add(new Method(binaryName, "<clinit>", List.of(), file, begin(i), end(i)));
+                case TypeDeclaration<?> nested ->
+                    collect(nested, binaryName + "$" + nested.getNameAsString(), file, out);
                 default -> {
                     // Fields and instance initializers hold no frames of their own.
                 }
@@ -102,7 +105,9 @@ final class MethodIndex {
     }
 
     private static Method method(String className, String name, CallableDeclaration<?> callable, Path file) {
-        var types = callable.getParameters().stream().map(MethodIndex::simpleErasedType).toList();
+        var types = callable.getParameters().stream()
+                .map(MethodIndex::simpleErasedType)
+                .toList();
         return new Method(className, name, types, file, begin(callable), end(callable));
     }
 
@@ -132,8 +137,12 @@ final class MethodIndex {
             return sameName.stream().findFirst();
         }
         List<String> parameterTypes = descriptorTypes(frame.descriptor());
-        return sameName.stream().filter(m -> m.parameterTypes().equals(parameterTypes)).findFirst()
-                .or(() -> sameName.stream().filter(m -> m.parameterTypes().size() == parameterTypes.size()).findFirst());
+        return sameName.stream()
+                .filter(m -> m.parameterTypes().equals(parameterTypes))
+                .findFirst()
+                .or(() -> sameName.stream()
+                        .filter(m -> m.parameterTypes().size() == parameterTypes.size())
+                        .findFirst());
     }
 
     /**

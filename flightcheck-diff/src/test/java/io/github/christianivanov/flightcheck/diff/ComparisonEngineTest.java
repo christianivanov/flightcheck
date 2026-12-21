@@ -6,8 +6,8 @@ import io.github.christianivanov.flightcheck.core.FrameKey;
 import io.github.christianivanov.flightcheck.core.MetricId;
 import io.github.christianivanov.flightcheck.core.MetricSnapshot;
 import io.github.christianivanov.flightcheck.core.Normalization;
-import io.github.christianivanov.flightcheck.core.Unmeasured;
 import io.github.christianivanov.flightcheck.core.RecordingMeta;
+import io.github.christianivanov.flightcheck.core.Unmeasured;
 import io.github.christianivanov.flightcheck.diff.Finding.Kind;
 import io.github.christianivanov.flightcheck.diff.ScenarioComparison.Status;
 import java.nio.file.Path;
@@ -24,18 +24,26 @@ import org.junit.jupiter.api.Test;
 class ComparisonEngineTest {
 
     private static final String SCENARIO = "Fixtures.listUpcoming";
-    private static final FrameKey REPOSITORY = new FrameKey("com.acme.FixtureRepository", "findUpcoming", "()Ljava/util/List;");
-    private static final FrameKey MAPPER = new FrameKey("com.acme.FixtureMapper", "toDto", "(Lcom/acme/Fixture;)Lcom/acme/Dto;");
-    private static final FrameKey CONTROLLER = new FrameKey("com.acme.FixtureController", "upcoming", "()Ljava/util/List;");
-    private static final FrameKey STRING_BUILDER = new FrameKey("java.lang.StringBuilder", "append", "(I)Ljava/lang/StringBuilder;");
+    private static final FrameKey REPOSITORY =
+            new FrameKey("com.acme.FixtureRepository", "findUpcoming", "()Ljava/util/List;");
+    private static final FrameKey MAPPER =
+            new FrameKey("com.acme.FixtureMapper", "toDto", "(Lcom/acme/Fixture;)Lcom/acme/Dto;");
+    private static final FrameKey CONTROLLER =
+            new FrameKey("com.acme.FixtureController", "upcoming", "()Ljava/util/List;");
+    private static final FrameKey STRING_BUILDER =
+            new FrameKey("java.lang.StringBuilder", "append", "(I)Ljava/lang/StringBuilder;");
 
     private final ComparisonEngine engine = new ComparisonEngine(DiffConfig.defaults());
 
     @Test
     void detectsAnNPlusOneQueryOnTheMethodThatIssuesIt() {
         var base = runs(5, i -> new Run().global(MetricId.SOCKET_OPS, 2).frame(MetricId.SOCKET_OPS, REPOSITORY, 2));
-        var head = runs(5, i -> new Run().global(MetricId.SOCKET_OPS, 21).frame(MetricId.SOCKET_OPS, REPOSITORY, 21)
-                .caller(REPOSITORY, CONTROLLER));
+        var head = runs(
+                5,
+                i -> new Run()
+                        .global(MetricId.SOCKET_OPS, 21)
+                        .frame(MetricId.SOCKET_OPS, REPOSITORY, 21)
+                        .caller(REPOSITORY, CONTROLLER));
 
         var comparison = compare(base, head);
 
@@ -46,7 +54,10 @@ class ComparisonEngineTest {
             assertThat(f.headMedian()).isEqualTo(21);
             assertThat(f.qValue()).isLessThan(0.05);
         });
-        var onFrame = comparison.regressions().stream().filter(f -> f.frame().isPresent()).findFirst().orElseThrow();
+        var onFrame = comparison.regressions().stream()
+                .filter(f -> f.frame().isPresent())
+                .findFirst()
+                .orElseThrow();
         assertThat(onFrame.frame()).contains(REPOSITORY);
         assertThat(onFrame.callers()).containsExactly(CONTROLLER);
         assertThat(comparison.worstSeverity()).contains(Severity.CRITICAL);
@@ -54,24 +65,35 @@ class ComparisonEngineTest {
 
     @Test
     void oneExtraQueryPerRequestIsAWarning() {
-        var base = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 20).global(MetricId.SOCKET_OPS, 20));
-        var head = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 21).global(MetricId.SOCKET_OPS, 21));
+        var base = runs(
+                5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 20).global(MetricId.SOCKET_OPS, 20));
+        var head = runs(
+                5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 21).global(MetricId.SOCKET_OPS, 21));
 
         var comparison = compare(base, head);
 
-        assertThat(comparison.regressions()).isNotEmpty()
+        assertThat(comparison.regressions())
+                .isNotEmpty()
                 .allSatisfy(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
     }
 
     @Test
     void detectsAllocationGrowthWithRealisticNoise() {
-        var base = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 40_000 + 300 * i)
-                .leaf(MetricId.ALLOC_BYTES, MAPPER, STRING_BUILDER));
-        var head = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 70_000 - 400 * i)
-                .leaf(MetricId.ALLOC_BYTES, MAPPER, STRING_BUILDER));
+        var base = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 40_000 + 300 * i)
+                        .leaf(MetricId.ALLOC_BYTES, MAPPER, STRING_BUILDER));
+        var head = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 70_000 - 400 * i)
+                        .leaf(MetricId.ALLOC_BYTES, MAPPER, STRING_BUILDER));
 
         var finding = compare(base, head).regressions().stream()
-                .filter(f -> f.frame().isPresent()).findFirst().orElseThrow();
+                .filter(f -> f.frame().isPresent())
+                .findFirst()
+                .orElseThrow();
 
         assertThat(finding.frame()).contains(MAPPER);
         assertThat(finding.leaf()).contains(STRING_BUILDER);
@@ -95,10 +117,18 @@ class ComparisonEngineTest {
 
     @Test
     void aCleanRefactorReportsNothing() {
-        var base = runs(5, i -> new Run().global(MetricId.ALLOC_BYTES, 50_000 + 500 * (i % 3))
-                .frame(MetricId.ALLOC_BYTES, MAPPER, 30_000 + 400 * (i % 2)).global(MetricId.SOCKET_OPS, 2));
-        var head = runs(5, i -> new Run().global(MetricId.ALLOC_BYTES, 50_200 + 500 * (i % 3))
-                .frame(MetricId.ALLOC_BYTES, MAPPER, 30_100 + 400 * (i % 2)).global(MetricId.SOCKET_OPS, 2));
+        var base = runs(
+                5,
+                i -> new Run()
+                        .global(MetricId.ALLOC_BYTES, 50_000 + 500 * (i % 3))
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 30_000 + 400 * (i % 2))
+                        .global(MetricId.SOCKET_OPS, 2));
+        var head = runs(
+                5,
+                i -> new Run()
+                        .global(MetricId.ALLOC_BYTES, 50_200 + 500 * (i % 3))
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 30_100 + 400 * (i % 2))
+                        .global(MetricId.SOCKET_OPS, 2));
 
         var comparison = compare(base, head);
 
@@ -108,8 +138,14 @@ class ComparisonEngineTest {
 
     @Test
     void aLargeButInconsistentDifferenceIsNotSignificant() {
-        var base = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, new double[] {10_000, 90_000, 20_000, 80_000, 15_000}[i]));
-        var head = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, new double[] {85_000, 12_000, 95_000, 18_000, 30_000}[i]));
+        var base = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, new double[] {10_000, 90_000, 20_000, 80_000, 15_000}[i]));
+        var head = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, new double[] {85_000, 12_000, 95_000, 18_000, 30_000}[i]));
 
         assertThat(compare(base, head).findings()).isEmpty();
     }
@@ -134,17 +170,18 @@ class ComparisonEngineTest {
         var base = runs(5, i -> new Run().frame(MetricId.CPU_SAMPLES_SHARE, MAPPER, 0.10 + 0.001 * i));
         var head = runs(5, i -> new Run().frame(MetricId.CPU_SAMPLES_SHARE, MAPPER, 0.60 + 0.001 * i));
 
-        assertThat(compare(base, head).regressions()).singleElement()
+        assertThat(compare(base, head).regressions())
+                .singleElement()
                 .satisfies(f -> assertThat(f.severity()).isEqualTo(Severity.WARNING));
     }
 
     @Test
     void scenariosOnOneSideOnlyAreAddedOrRemoved() {
         var comparison = engine.compare(
-                Map.of("Old.step", runs(5, i -> new Run())),
-                Map.of("New.step", runs(5, i -> new Run())));
+                Map.of("Old.step", runs(5, i -> new Run())), Map.of("New.step", runs(5, i -> new Run())));
 
-        assertThat(comparison.scenarios()).extracting(ScenarioComparison::scenario, ScenarioComparison::status)
+        assertThat(comparison.scenarios())
+                .extracting(ScenarioComparison::scenario, ScenarioComparison::status)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("New.step", Status.ADDED),
                         org.assertj.core.groups.Tuple.tuple("Old.step", Status.REMOVED));
@@ -152,7 +189,8 @@ class ComparisonEngineTest {
 
     @Test
     void tooFewRunsIsInsufficientData() {
-        var comparison = compare(runs(2, i -> new Run().global(MetricId.SOCKET_OPS, 2)),
+        var comparison = compare(
+                runs(2, i -> new Run().global(MetricId.SOCKET_OPS, 2)),
                 runs(2, i -> new Run().global(MetricId.SOCKET_OPS, 40)));
 
         assertThat(comparison.hasInsufficientData()).isTrue();
@@ -166,7 +204,9 @@ class ComparisonEngineTest {
         var base = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 2));
         var head = runs(4, i -> new Run().global(MetricId.SOCKET_OPS, 40));
 
-        var scenario = strict.compare(Map.of(SCENARIO, base), Map.of(SCENARIO, head)).scenarios().getFirst();
+        var scenario = strict.compare(Map.of(SCENARIO, base), Map.of(SCENARIO, head))
+                .scenarios()
+                .getFirst();
 
         assertThat(scenario.status()).isEqualTo(Status.INSUFFICIENT_DATA);
         assertThat(scenario.warnings()).singleElement().asString().contains("smallest possible p-value is 0.029");
@@ -182,10 +222,18 @@ class ComparisonEngineTest {
 
     @Test
     void idsAreNumberedInReportOrderAcrossScenarios() {
-        var base = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 80_000 + 100 * i)
-                .frame(MetricId.EXCEPTIONS, REPOSITORY, 0).global(MetricId.EXCEPTIONS, 0));
-        var head = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 20_000 + 100 * i)
-                .frame(MetricId.EXCEPTIONS, REPOSITORY, 1).global(MetricId.EXCEPTIONS, 1));
+        var base = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 80_000 + 100 * i)
+                        .frame(MetricId.EXCEPTIONS, REPOSITORY, 0)
+                        .global(MetricId.EXCEPTIONS, 0));
+        var head = runs(
+                5,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 20_000 + 100 * i)
+                        .frame(MetricId.EXCEPTIONS, REPOSITORY, 1)
+                        .global(MetricId.EXCEPTIONS, 1));
 
         var comparison = engine.compare(Map.of("A.step", base, "B.step", base), Map.of("A.step", head, "B.step", head));
 
@@ -206,7 +254,8 @@ class ComparisonEngineTest {
         var warnings = compare(base, head).scenarios().getFirst().warnings();
 
         assertThat(warnings).anySatisfy(w -> assertThat(w).contains("per second"));
-        assertThat(warnings).anySatisfy(w -> assertThat(w).contains("not recorded").contains("Exceptions"));
+        assertThat(warnings)
+                .anySatisfy(w -> assertThat(w).contains("not recorded").contains("Exceptions"));
     }
 
     @Test
@@ -223,7 +272,9 @@ class ComparisonEngineTest {
         var head = runs(5, i -> new Run().perRun().unmeasured(MetricId.ALLOC_BYTES, Unmeasured.COMPARED_PER_TEST));
 
         assertThat(compare(base, head).scenarios().getFirst().warnings())
-                .singleElement().asString().contains("adds tests");
+                .singleElement()
+                .asString()
+                .contains("adds tests");
     }
 
     // ------------------------------------------------------------------ builders
@@ -292,8 +343,16 @@ class ComparisonEngineTest {
         }
 
         MetricSnapshot build() {
-            var meta = new RecordingMeta(Path.of("run.jfr"), new TreeSet<>(Set.of(SCENARIO)), 1000, Duration.ofSeconds(5),
-                    normalization, "21", "", unmeasured, 0);
+            var meta = new RecordingMeta(
+                    Path.of("run.jfr"),
+                    new TreeSet<>(Set.of(SCENARIO)),
+                    1000,
+                    Duration.ofSeconds(5),
+                    normalization,
+                    "21",
+                    "",
+                    unmeasured,
+                    0);
             for (MetricId metric : MetricId.values()) {
                 if (metric.hasGlobal() && !unmeasured.containsKey(metric)) {
                     globals.putIfAbsent(metric, 0.0);

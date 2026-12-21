@@ -73,7 +73,8 @@ final class TestSuiteReader {
                     continue;
                 }
                 timeline.testAt(event.getStartTime(), threadOf(event))
-                        .ifPresent(test -> perTest.computeIfAbsent(test, t -> new MetricAggregator(appPackages)).add(event));
+                        .ifPresent(test -> perTest.computeIfAbsent(test, t -> new MetricAggregator(appPackages))
+                                .add(event));
             }
         }
 
@@ -91,7 +92,8 @@ final class TestSuiteReader {
     private MetricSnapshot testSnapshot(String test, List<TestExecution> executions, MetricAggregator aggregator) {
         boolean allocationMeasured = executions.stream().allMatch(execution -> execution.allocatedBytes() >= 0);
         if (allocationMeasured) {
-            aggregator.replaceTotal(MetricId.ALLOC_BYTES,
+            aggregator.replaceTotal(
+                    MetricId.ALLOC_BYTES,
                     executions.stream().mapToLong(TestExecution::allocatedBytes).sum());
         }
 

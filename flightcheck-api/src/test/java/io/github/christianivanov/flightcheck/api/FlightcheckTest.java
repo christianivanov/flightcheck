@@ -49,10 +49,8 @@ class FlightcheckTest {
 
     @Test
     void rejectsBlankScenarioNames() {
-        assertThatThrownBy(() -> Flightcheck.iteration(" "))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> Flightcheck.iteration(null))
-                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> Flightcheck.iteration(" ")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Flightcheck.iteration(null)).isInstanceOf(NullPointerException.class);
     }
 
     private static List<String> iterationScenarios(Path file) throws Exception {

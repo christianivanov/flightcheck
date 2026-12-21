@@ -19,7 +19,9 @@ final class TestTimeline {
     private final Instant[] latestEndSoFar;
 
     TestTimeline(List<TestExecution> executions) {
-        this.byStart = executions.stream().sorted(Comparator.comparing(TestExecution::start)).toList();
+        this.byStart = executions.stream()
+                .sorted(Comparator.comparing(TestExecution::start))
+                .toList();
         this.latestEndSoFar = new Instant[byStart.size()];
         Instant latest = Instant.MIN;
         for (int i = 0; i < byStart.size(); i++) {
@@ -41,7 +43,9 @@ final class TestTimeline {
         if (allTheSameTest(running)) {
             return Optional.of(running.getFirst().test());
         }
-        List<TestExecution> onThread = running.stream().filter(execution -> execution.threadId() == threadId).toList();
+        List<TestExecution> onThread = running.stream()
+                .filter(execution -> execution.threadId() == threadId)
+                .toList();
         return !onThread.isEmpty() && allTheSameTest(onThread)
                 ? Optional.of(onThread.getFirst().test())
                 : Optional.empty();

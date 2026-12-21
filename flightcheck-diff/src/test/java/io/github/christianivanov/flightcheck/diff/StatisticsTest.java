@@ -35,7 +35,9 @@ class StatisticsTest {
 
     @Test
     void identicalConstantSamplesAreNotDifferent() {
-        assertThat(Statistics.mannWhitney(new double[] {7, 7, 7}, new double[] {7, 7, 7}).p()).isEqualTo(1.0);
+        assertThat(Statistics.mannWhitney(new double[] {7, 7, 7}, new double[] {7, 7, 7})
+                        .p())
+                .isEqualTo(1.0);
     }
 
     @Test

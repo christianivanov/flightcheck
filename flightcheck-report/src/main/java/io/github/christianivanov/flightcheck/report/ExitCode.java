@@ -18,15 +18,15 @@ public final class ExitCode {
     /** Something went wrong: an unreadable recording, a missing file. Never confused with a regression. */
     public static final int ERROR = 4;
 
-    private ExitCode() {
-    }
+    private ExitCode() {}
 
     /**
      * @param failOn lowest severity that fails the build; empty to never fail on regressions
      */
     public static int of(Comparison comparison, Optional<Severity> failOn) {
-        boolean failing = failOn.isPresent() && comparison.regressions().stream()
-                .anyMatch(finding -> finding.severity().atLeast(failOn.get()));
+        boolean failing = failOn.isPresent()
+                && comparison.regressions().stream()
+                        .anyMatch(finding -> finding.severity().atLeast(failOn.get()));
         if (failing) {
             return REGRESSION;
         }

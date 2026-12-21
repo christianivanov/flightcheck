@@ -16,7 +16,8 @@ import java.util.Optional;
  */
 record TestCommand(String commandLine) {
 
-    private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+    private static final boolean WINDOWS =
+            System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 
     /** Maven, through the project's wrapper when it has one; empty for any other build. */
     static Optional<TestCommand> detect(Path projectDir) {

@@ -42,12 +42,13 @@ class TestRecorderTest {
     void recordsEveryTestOfAnUnchangedSuiteSeparately() throws IOException {
         var snapshots = runAndRead(Map.of("flightcheck.label", "base"));
 
-        assertThat(snapshots).containsKeys(
-                SUITE + "allocatesFourMebibytes",
-                SUITE + "writesThreeTimes",
-                SUITE + "throwsFiveExceptions",
-                SUITE + "isParameterized[1]",
-                SUITE + "isParameterized[2]");
+        assertThat(snapshots)
+                .containsKeys(
+                        SUITE + "allocatesFourMebibytes",
+                        SUITE + "writesThreeTimes",
+                        SUITE + "throwsFiveExceptions",
+                        SUITE + "isParameterized[1]",
+                        SUITE + "isParameterized[2]");
         assertThat(snapshots.keySet()).noneMatch(test -> test.contains("AScenario"));
 
         var writes = snapshots.get(SUITE + "writesThreeTimes");
@@ -56,8 +57,10 @@ class TestRecorderTest {
         // The test's own writes; its total also counts class files JUnit reads on first use.
         var writingMethod = new FrameKey(OrdinaryTests.class.getName(), "writesThreeTimes", "(Ljava/nio/file/Path;)V");
         assertThat(writes.frame(MetricId.FILE_OPS, writingMethod)).isEqualTo(3.0);
-        assertThat(snapshots.get(SUITE + "allocatesFourMebibytes").global(MetricId.FILE_OPS)).hasValue(0.0);
-        assertThat(snapshots.get(SUITE + "allocatesFourMebibytes").frames(MetricId.FILE_OPS)).isEmpty();
+        assertThat(snapshots.get(SUITE + "allocatesFourMebibytes").global(MetricId.FILE_OPS))
+                .hasValue(0.0);
+        assertThat(snapshots.get(SUITE + "allocatesFourMebibytes").frames(MetricId.FILE_OPS))
+                .isEmpty();
     }
 
     @Test
@@ -172,7 +175,6 @@ class TestRecorderTest {
         void isParameterized(int value) {
             sink = value;
         }
-
     }
 
     /** Recorded by its own extension, never by the listener. */

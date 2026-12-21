@@ -33,8 +33,7 @@ public final class Flightcheck {
     /** Classpath location of the bundled JFR settings. */
     public static final String SETTINGS_RESOURCE = "flightcheck.jfc";
 
-    private Flightcheck() {
-    }
+    private Flightcheck() {}
 
     /**
      * Starts a measured iteration of {@code scenario}. Use it in try-with-resources: the iteration

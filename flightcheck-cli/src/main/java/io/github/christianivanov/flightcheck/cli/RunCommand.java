@@ -45,6 +45,7 @@ final class RunCommand implements Callable<Integer> {
 
     /** Names of the settings the flightcheck JUnit listener reads, see flightcheck-junit's RunSettings. */
     static final String LABEL_ENV = "FLIGHTCHECK_LABEL";
+
     static final String RUN_ENV = "FLIGHTCHECK_RUN";
     static final String OUTPUT_DIR_ENV = "FLIGHTCHECK_OUTPUT_DIR";
 
@@ -54,46 +55,67 @@ final class RunCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec;
 
-    @Option(names = "--base", paramLabel = "<ref>", defaultValue = "main",
+    @Option(
+            names = "--base",
+            paramLabel = "<ref>",
+            defaultValue = "main",
             description = "Branch or commit to compare against. Its common ancestor with head is what gets measured "
                     + "(default: ${DEFAULT-VALUE}).")
     String baseRef;
 
-    @Option(names = "--head", paramLabel = "<ref>", defaultValue = "HEAD",
+    @Option(
+            names = "--head",
+            paramLabel = "<ref>",
+            defaultValue = "HEAD",
             description = "Branch or commit with the changes (default: ${DEFAULT-VALUE}).")
     String headRef;
 
-    @Option(names = "--runs", paramLabel = "<n>", defaultValue = "6",
+    @Option(
+            names = "--runs",
+            paramLabel = "<n>",
+            defaultValue = "6",
             description = "Runs per side, each in fresh JVMs (default: ${DEFAULT-VALUE}).")
     int runs;
 
-    @Option(names = "--command", paramLabel = "<command>",
+    @Option(
+            names = "--command",
+            paramLabel = "<command>",
             description = "Command that runs your tests. Default: ./mvnw -B -ntp test, or mvn without a wrapper.")
     String command;
 
-    @Option(names = "--project-dir", paramLabel = "<dir>", defaultValue = ".",
+    @Option(
+            names = "--project-dir",
+            paramLabel = "<dir>",
+            defaultValue = ".",
             description = "Directory to run the tests in, anywhere in the git repository (default: current directory).")
     Path projectDir;
 
     @Mixin
     AnalysisOptions options;
 
-    @Option(names = "--output-dir", paramLabel = "<dir>",
+    @Option(
+            names = "--output-dir",
+            paramLabel = "<dir>",
             description = "Where recordings, logs and reports go. Default: target/flightcheck in a Maven project, "
                     + "build/flightcheck otherwise. Earlier recordings there are replaced.")
     Path outputDir;
 
-    @Option(names = "--base-label", paramLabel = "<name>", description = "Name of the base side in the report. Default: the base ref.")
+    @Option(
+            names = "--base-label",
+            paramLabel = "<name>",
+            description = "Name of the base side in the report. Default: the base ref.")
     String baseLabel;
 
-    @Option(names = "--head-label", paramLabel = "<name>", description = "Name of the head side in the report. Default: the head branch.")
+    @Option(
+            names = "--head-label",
+            paramLabel = "<name>",
+            description = "Name of the head side in the report. Default: the head branch.")
     String headLabel;
 
     private PrintWriter out;
 
     /** The two commits to record, and their names in the report. */
-    private record Commits(String base, String head, String baseName, String headName) {
-    }
+    private record Commits(String base, String head, String baseName, String headName) {}
 
     @Override
     public Integer call() throws IOException, InterruptedException {
@@ -108,7 +130,7 @@ final class RunCommand implements Callable<Integer> {
 
         Path workspace = Files.createTempDirectory("flightcheck-");
         try (var baseTree = git.addWorktree(workspace.resolve("base"), commits.base());
-             var headTree = git.addWorktree(workspace.resolve("head"), commits.head())) {
+                var headTree = git.addWorktree(workspace.resolve("head"), commits.head())) {
             Path project = git.pathInRepository(projectDir);
             var projectDirs = Map.of(
                     Side.BASE, baseTree.root().resolve(project),
@@ -130,7 +152,8 @@ final class RunCommand implements Callable<Integer> {
     private void validateOptions() {
         int minRuns = DiffConfig.defaults().minRuns();
         if (runs < minRuns) {
-            throw usageError("--runs must be at least " + minRuns + ": with fewer, no difference could ever be significant");
+            throw usageError(
+                    "--runs must be at least " + minRuns + ": with fewer, no difference could ever be significant");
         }
         if (!Files.isDirectory(projectDir)) {
             throw usageError("Not a directory: " + projectDir);
@@ -142,8 +165,10 @@ final class RunCommand implements Callable<Integer> {
         if (command != null) {
             return new TestCommand(command);
         }
-        return TestCommand.detect(projectDir).orElseThrow(() -> usageError("No Maven build in "
-                + projectDir.toAbsolutePath().normalize() + ". Pass --command with the command that runs your tests."));
+        return TestCommand.detect(projectDir)
+                .orElseThrow(() -> usageError(
+                        "No Maven build in " + projectDir.toAbsolutePath().normalize()
+                                + ". Pass --command with the command that runs your tests."));
     }
 
     /** Head as given; base is where head branched off from it, so that later changes to base are not charged to head. */
@@ -163,7 +188,8 @@ final class RunCommand implements Callable<Integer> {
     }
 
     private void printPlan(Commits commits, TestCommand testCommand) {
-        out.printf("flightcheck: %s (%s) against %s (%s), %d runs each%n",
+        out.printf(
+                "flightcheck: %s (%s) against %s (%s), %d runs each%n",
                 commits.headName(), shortId(commits.head()), commits.baseName(), shortId(commits.base()), runs);
         out.printf("  tests: %s%n", testCommand);
         out.flush();
@@ -219,15 +245,21 @@ final class RunCommand implements Callable<Integer> {
         String diff = git.diff(commits.base(), commits.head());
         Files.writeString(results.resolve(DIFF_FILE), diff, StandardCharsets.UTF_8);
         var changes = new Analysis.Changes(diff, headTree.root(), options.sourceRoots);
-        return Analysis.of(results.resolve(Side.BASE.label()), results.resolve(Side.HEAD.label()),
-                options, Optional.of(changes), commits.baseName(), commits.headName());
+        return Analysis.of(
+                results.resolve(Side.BASE.label()),
+                results.resolve(Side.HEAD.label()),
+                options,
+                Optional.of(changes),
+                commits.baseName(),
+                commits.headName());
     }
 
     private void printEndOf(Path log) throws IOException {
         List<String> lines = Files.readAllLines(log, StandardCharsets.UTF_8);
         var err = spec.commandLine().getErr();
         err.println("Last lines of " + log + ":");
-        lines.subList(Math.max(0, lines.size() - LOG_LINES_ON_FAILURE), lines.size()).forEach(line -> err.println("  " + line));
+        lines.subList(Math.max(0, lines.size() - LOG_LINES_ON_FAILURE), lines.size())
+                .forEach(line -> err.println("  " + line));
         err.flush();
     }
 
@@ -239,7 +271,11 @@ final class RunCommand implements Callable<Integer> {
             return outputDir.toAbsolutePath().normalize();
         }
         boolean maven = Files.exists(projectDir.resolve("pom.xml"));
-        return projectDir.resolve(maven ? "target" : "build").resolve("flightcheck").toAbsolutePath().normalize();
+        return projectDir
+                .resolve(maven ? "target" : "build")
+                .resolve("flightcheck")
+                .toAbsolutePath()
+                .normalize();
     }
 
     /**

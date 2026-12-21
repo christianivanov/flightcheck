@@ -16,14 +16,14 @@ final class TestNames {
     /** Unique id segments of what declares a test method in JUnit Jupiter. */
     private static final Set<String> METHOD_SEGMENTS = Set.of("method", "test-template", "test-factory");
 
-    private TestNames() {
-    }
+    private TestNames() {}
 
     static String of(TestIdentifier identifier) {
         if (!(identifier.getSource().orElse(null) instanceof MethodSource method)) {
             return identifier.getDisplayName();
         }
-        var name = new StringBuilder(simpleName(method.getClassName())).append('.').append(method.getMethodName());
+        var name =
+                new StringBuilder(simpleName(method.getClassName())).append('.').append(method.getMethodName());
         for (String invocation : invocations(identifier.getUniqueIdObject())) {
             name.append('[').append(invocation).append(']');
         }

@@ -16,8 +16,7 @@ final class GoldenFiles {
 
     private static final Path DIR = Path.of("src/test/resources/golden");
 
-    private GoldenFiles() {
-    }
+    private GoldenFiles() {}
 
     static void assertMatches(String actual, String name) throws IOException {
         Path file = DIR.resolve(name);

@@ -31,8 +31,7 @@ public class OrderSummaryScenario {
     /** The "application code" under test. */
     public static final class OrderSummary {
 
-        private OrderSummary() {
-        }
+        private OrderSummary() {}
 
         static String describe(List<Integer> amounts) {
             var text = new StringBuilder(1024);

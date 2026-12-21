@@ -14,8 +14,7 @@ import java.util.List;
  */
 public record AppPackages(List<String> prefixes) {
 
-    private static final List<String> JDK_PREFIXES =
-            List.of("java.", "javax.", "jdk.", "sun.", "com.sun.");
+    private static final List<String> JDK_PREFIXES = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.");
 
     public AppPackages {
         prefixes = prefixes.stream()

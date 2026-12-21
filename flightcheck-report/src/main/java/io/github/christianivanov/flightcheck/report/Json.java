@@ -13,8 +13,7 @@ import java.util.Map;
  */
 final class Json {
 
-    private Json() {
-    }
+    private Json() {}
 
     static String write(Object value) {
         var out = new StringBuilder();
@@ -91,7 +90,10 @@ final class Json {
             out.append((long) d);
             return;
         }
-        out.append(new BigDecimal(d).round(new MathContext(10)).stripTrailingZeros().toPlainString());
+        out.append(new BigDecimal(d)
+                .round(new MathContext(10))
+                .stripTrailingZeros()
+                .toPlainString());
     }
 
     private static void string(String s, StringBuilder out) {

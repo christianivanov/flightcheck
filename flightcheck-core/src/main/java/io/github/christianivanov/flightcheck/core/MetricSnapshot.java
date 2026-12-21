@@ -51,8 +51,7 @@ public record MetricSnapshot(
         return !meta.unmeasured().containsKey(metric);
     }
 
-    private static <V> Map<MetricId, Map<FrameKey, V>> immutableByMetric(
-            Map<MetricId, Map<FrameKey, V>> source) {
+    private static <V> Map<MetricId, Map<FrameKey, V>> immutableByMetric(Map<MetricId, Map<FrameKey, V>> source) {
         var copy = new EnumMap<MetricId, Map<FrameKey, V>>(MetricId.class);
         source.forEach((metric, frames) -> copy.put(metric, Map.copyOf(frames)));
         return Collections.unmodifiableMap(copy);

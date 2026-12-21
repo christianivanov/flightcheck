@@ -27,7 +27,8 @@ public final class UnifiedDiff {
      *                  line {@code p - 1} and line {@code p}
      * @param hunks     the hunks of the file, in order
      */
-    public record FileChange(String path, NavigableSet<Integer> added, NavigableSet<Integer> deletions, List<Hunk> hunks) {
+    public record FileChange(
+            String path, NavigableSet<Integer> added, NavigableSet<Integer> deletions, List<Hunk> hunks) {
 
         public FileChange {
             added = Collections.unmodifiableNavigableSet(new TreeSet<>(added));

@@ -21,8 +21,7 @@ public final class Workloads {
     private static final Object MONITOR = new Object();
     private static final ReentrantLock LOCK = new ReentrantLock();
 
-    private Workloads() {
-    }
+    private Workloads() {}
 
     public static void allocate(int chunks, int chunkBytes) {
         for (int i = 0; i < chunks; i++) {

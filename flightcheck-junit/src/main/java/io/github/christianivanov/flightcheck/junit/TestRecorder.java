@@ -37,8 +37,7 @@ public final class TestRecorder implements TestExecutionListener {
     private static final AtomicInteger TEST_PLANS = new AtomicInteger();
 
     /** A test that has started and not finished yet. */
-    private record Running(TestEvent event, Thread thread, long allocatedAtStart) {
-    }
+    private record Running(TestEvent event, Thread thread, long allocatedAtStart) {}
 
     private final Function<String, String> environment;
     private final Map<String, Running> running = new ConcurrentHashMap<>();
@@ -55,7 +54,8 @@ public final class TestRecorder implements TestExecutionListener {
 
     @Override
     public void testPlanExecutionStarted(TestPlan testPlan) {
-        Function<String, Optional<String>> parameters = key -> testPlan.getConfigurationParameters().get(key);
+        Function<String, Optional<String>> parameters =
+                key -> testPlan.getConfigurationParameters().get(key);
         if (!RunSettings.recordsTests(environment, parameters)) {
             return;
         }
@@ -92,7 +92,8 @@ public final class TestRecorder implements TestExecutionListener {
         // First, for the same reason.
         test.event().end();
         long allocatedNow = allocatedByThisThread();
-        boolean measurable = test.thread() == Thread.currentThread() && test.allocatedAtStart() >= 0 && allocatedNow >= 0;
+        boolean measurable =
+                test.thread() == Thread.currentThread() && test.allocatedAtStart() >= 0 && allocatedNow >= 0;
         test.event().allocatedBytes = measurable ? allocatedNow - test.allocatedAtStart() : -1;
         test.event().commit();
     }

@@ -43,7 +43,8 @@ public final class Attributor {
      */
     public Attributor(Path repoRoot, List<Path> sourceRoots, UnifiedDiff diff) throws IOException {
         this.repoRoot = repoRoot;
-        this.sourceRoots = sourceRoots.stream().map(repoRoot::resolve).map(Path::normalize).toList();
+        this.sourceRoots =
+                sourceRoots.stream().map(repoRoot::resolve).map(Path::normalize).toList();
         this.diff = diff;
         this.changedMethods = MethodIndex.ofMethods(findChangedMethods());
     }
@@ -65,17 +66,24 @@ public final class Attributor {
 
         Optional<Method> changedItself = changedMethod(frame);
         if (changedItself.isPresent()) {
-            return new Attribution(AttributionKind.DIRECT, location,
-                    List.of(changedItself.get().displayName()), hunksOf(List.of(changedItself.get())));
+            return new Attribution(
+                    AttributionKind.DIRECT,
+                    location,
+                    List.of(changedItself.get().displayName()),
+                    hunksOf(List.of(changedItself.get())));
         }
 
-        List<Method> changedCallers = finding.callers().stream().sorted()
+        List<Method> changedCallers = finding.callers().stream()
+                .sorted()
                 .flatMap(caller -> changedMethod(caller).stream())
                 .distinct()
                 .toList();
         if (!changedCallers.isEmpty()) {
-            return new Attribution(AttributionKind.CALLEE, location,
-                    changedCallers.stream().map(Method::displayName).toList(), hunksOf(changedCallers));
+            return new Attribution(
+                    AttributionKind.CALLEE,
+                    location,
+                    changedCallers.stream().map(Method::displayName).toList(),
+                    hunksOf(changedCallers));
         }
         return new Attribution(AttributionKind.UNATTRIBUTED, location, List.of(), List.of());
     }
@@ -175,7 +183,10 @@ public final class Attributor {
     }
 
     private String relative(Path file) {
-        return repoRoot.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize())
-                .toString().replace('\\', '/');
+        return repoRoot.toAbsolutePath()
+                .normalize()
+                .relativize(file.toAbsolutePath().normalize())
+                .toString()
+                .replace('\\', '/');
     }
 }

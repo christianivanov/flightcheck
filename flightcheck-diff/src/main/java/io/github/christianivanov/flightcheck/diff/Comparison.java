@@ -15,11 +15,15 @@ public record Comparison(List<ScenarioComparison> scenarios, DiffConfig config) 
     }
 
     public List<Finding> regressions() {
-        return findings().stream().filter(f -> f.kind() == Finding.Kind.REGRESSION).toList();
+        return findings().stream()
+                .filter(f -> f.kind() == Finding.Kind.REGRESSION)
+                .toList();
     }
 
     public List<Finding> improvements() {
-        return findings().stream().filter(f -> f.kind() == Finding.Kind.IMPROVEMENT).toList();
+        return findings().stream()
+                .filter(f -> f.kind() == Finding.Kind.IMPROVEMENT)
+                .toList();
     }
 
     /** The most severe regression, if there is one. */

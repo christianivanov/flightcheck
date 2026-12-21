@@ -33,35 +33,64 @@ final class CompareCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec;
 
-    @Option(names = "--base", required = true, paramLabel = "<dir>", description = "Recordings of the base side, e.g. main.")
+    @Option(
+            names = "--base",
+            required = true,
+            paramLabel = "<dir>",
+            description = "Recordings of the base side, e.g. main.")
     Path base;
 
-    @Option(names = "--head", required = true, paramLabel = "<dir>", description = "Recordings of the head side, e.g. the pull request.")
+    @Option(
+            names = "--head",
+            required = true,
+            paramLabel = "<dir>",
+            description = "Recordings of the head side, e.g. the pull request.")
     Path head;
 
-    @Option(names = "--git-diff", paramLabel = "<file>",
+    @Option(
+            names = "--git-diff",
+            paramLabel = "<file>",
             description = "The pull request's diff (git diff base...head), to relate findings to changed methods.")
     Path gitDiff;
 
-    @Option(names = "--repo", paramLabel = "<dir>", defaultValue = ".",
-            description = "Root of the head checkout; paths in the diff are relative to it (default: current directory).")
+    @Option(
+            names = "--repo",
+            paramLabel = "<dir>",
+            defaultValue = ".",
+            description =
+                    "Root of the head checkout; paths in the diff are relative to it (default: current directory).")
     Path repo;
 
     @Mixin
     AnalysisOptions options;
 
-    @Option(names = "--format", split = ",", paramLabel = "<format>", defaultValue = "markdown",
+    @Option(
+            names = "--format",
+            split = ",",
+            paramLabel = "<format>",
+            defaultValue = "markdown",
             description = "markdown, json, or both: markdown,json (default: ${DEFAULT-VALUE}).")
     List<OutputFormat> formats = new ArrayList<>();
 
-    @Option(names = "--output-dir", paramLabel = "<dir>",
-            description = "Write " + Analysis.MARKDOWN_FILE + " and/or " + Analysis.JSON_FILE + " here instead of printing them.")
+    @Option(
+            names = "--output-dir",
+            paramLabel = "<dir>",
+            description = "Write " + Analysis.MARKDOWN_FILE + " and/or " + Analysis.JSON_FILE
+                    + " here instead of printing them.")
     Path outputDir;
 
-    @Option(names = "--base-label", paramLabel = "<name>", defaultValue = "base", description = "Name of the base side in the report.")
+    @Option(
+            names = "--base-label",
+            paramLabel = "<name>",
+            defaultValue = "base",
+            description = "Name of the base side in the report.")
     String baseLabel;
 
-    @Option(names = "--head-label", paramLabel = "<name>", defaultValue = "head", description = "Name of the head side in the report.")
+    @Option(
+            names = "--head-label",
+            paramLabel = "<name>",
+            defaultValue = "head",
+            description = "Name of the head side in the report.")
     String headLabel;
 
     @Override

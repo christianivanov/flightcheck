@@ -14,7 +14,8 @@ class ExitCodeTest {
 
     @Test
     void failsOnARegressionAtOrAboveTheLevel() {
-        assertThat(ExitCode.of(Fixtures.mixed(), Optional.of(Severity.CRITICAL))).isEqualTo(ExitCode.REGRESSION);
+        assertThat(ExitCode.of(Fixtures.mixed(), Optional.of(Severity.CRITICAL)))
+                .isEqualTo(ExitCode.REGRESSION);
         assertThat(ExitCode.of(Fixtures.mixed(), Optional.of(Severity.WARNING))).isEqualTo(ExitCode.REGRESSION);
     }
 

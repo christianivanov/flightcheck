@@ -32,8 +32,7 @@ public final class RecordingSet {
 
     private static final Pattern RUN_NUMBER = Pattern.compile("run-(\\d+)(-.*)?\\.jfr");
 
-    private RecordingSet() {
-    }
+    private RecordingSet() {}
 
     public static Map<String, List<MetricSnapshot>> load(Path sideDir, SnapshotReader reader) throws IOException {
         if (!Files.isDirectory(sideDir)) {
@@ -49,7 +48,9 @@ public final class RecordingSet {
 
         List<Map<String, MetricSnapshot>> recordings;
         try {
-            recordings = files.parallelStream().map(file -> read(reader, file, scenarioOf(sideDir, file))).toList();
+            recordings = files.parallelStream()
+                    .map(file -> read(reader, file, scenarioOf(sideDir, file)))
+                    .toList();
         } catch (UncheckedIOException e) {
             throw e.getCause();
         }
@@ -74,7 +75,8 @@ public final class RecordingSet {
     /** The scenario of a recording that holds a single one: the name of its directory. */
     private static String scenarioOf(Path sideDir, Path file) {
         Path parent = file.getParent();
-        Path name = parent.equals(sideDir) ? sideDir.toAbsolutePath().normalize().getFileName() : parent.getFileName();
+        Path name =
+                parent.equals(sideDir) ? sideDir.toAbsolutePath().normalize().getFileName() : parent.getFileName();
         return name == null ? "recording" : name.toString();
     }
 
