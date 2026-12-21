@@ -236,7 +236,8 @@ concurrent scenario, or `virtualThreads = true`.
 </profile>
 ```
 
-Works with JUnit Jupiter 5.x and 6.x; your project's version is used. Recordings land in
+Works with JUnit Jupiter 5.8 or newer and 6.x (CI checks 5.8, 5.14 and 6); your project's
+version is used. Recordings land in
 `target/flightcheck/<side>/<Class.step>/run-<n>.jfr`; `flightcheck run` sets the side and run
 number, or set them yourself with `FLIGHTCHECK_LABEL=base` and `FLIGHTCHECK_RUN=1`.
 
