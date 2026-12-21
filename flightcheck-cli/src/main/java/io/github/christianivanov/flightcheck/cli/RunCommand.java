@@ -151,8 +151,15 @@ final class RunCommand implements Callable<Integer> {
         String head = resolve(() -> git.commit(headRef));
         String base = resolve(() -> git.mergeBase(git.commit(baseRef), head));
         String baseName = baseLabel != null ? baseLabel : baseRef;
-        String headName = headLabel != null ? headLabel : headRef.equals("HEAD") ? git.currentBranch() : headRef;
-        return new Commits(base, head, baseName, headName);
+        return new Commits(base, head, baseName, headName(git));
+    }
+
+    /** The head label if given; otherwise the head ref, or the current branch when that ref is HEAD. */
+    private String headName(Git git) throws IOException {
+        if (headLabel != null) {
+            return headLabel;
+        }
+        return headRef.equals("HEAD") ? git.currentBranch() : headRef;
     }
 
     private void printPlan(Commits commits, TestCommand testCommand) {

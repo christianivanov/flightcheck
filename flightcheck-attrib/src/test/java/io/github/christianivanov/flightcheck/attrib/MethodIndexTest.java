@@ -3,6 +3,7 @@ package io.github.christianivanov.flightcheck.attrib;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.christianivanov.flightcheck.core.FrameKey;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -95,6 +96,26 @@ class MethodIndexTest {
         assertThat(MethodIndex.descriptorTypes("([[Ljava/lang/String;ZD)[I"))
                 .containsExactly("String[][]", "boolean", "double");
         assertThat(MethodIndex.descriptorTypes("")).isEmpty();
+    }
+
+    @Test
+    void readsSourcesThatAreNotUtf8() throws Exception {
+        Path file = tmp.resolve("Greeting.java");
+        String source = """
+                package com.acme;
+
+                class Greeting {
+                    String hello() {
+                        return "¡Hola, señor!";
+                    }
+                }
+                """;
+        Files.writeString(file, source, StandardCharsets.ISO_8859_1);
+
+        var latin1Index = MethodIndex.of(List.of(file));
+
+        assertThat(latin1Index.find(new FrameKey("com.acme.Greeting", "hello", "()Ljava/lang/String;")))
+                .hasValueSatisfying(m -> assertThat(m.startLine()).isEqualTo(4));
     }
 
     @Test

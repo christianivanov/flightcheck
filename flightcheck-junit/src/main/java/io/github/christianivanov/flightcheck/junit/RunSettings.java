@@ -52,22 +52,23 @@ record RunSettings(String label, int run, Path outputDir) {
                     LABEL_ENV + " must be a simple name such as base or head, not '" + label + "'");
         }
 
-        int run = lookup(env, parameters, RUN_ENV, RUN_PARAMETER).map(value -> {
-            try {
-                int parsed = Integer.parseInt(value);
-                if (parsed < 1) {
-                    throw new NumberFormatException();
-                }
-                return parsed;
-            } catch (NumberFormatException e) {
-                throw new ExtensionConfigurationException(RUN_ENV + " must be a positive number, not '" + value + "'");
-            }
-        }).orElse(1);
-
+        int run = lookup(env, parameters, RUN_ENV, RUN_PARAMETER).map(RunSettings::parseRun).orElse(1);
         Path outputDir = lookup(env, parameters, OUTPUT_DIR_ENV, OUTPUT_DIR_PARAMETER)
                 .map(Path::of)
                 .orElseGet(RunSettings::defaultOutputDir);
         return Optional.of(new RunSettings(label, run, outputDir));
+    }
+
+    private static int parseRun(String value) {
+        try {
+            int run = Integer.parseInt(value);
+            if (run >= 1) {
+                return run;
+            }
+        } catch (NumberFormatException e) {
+            // Not a number at all: reported below, like a number below 1.
+        }
+        throw new ExtensionConfigurationException(RUN_ENV + " must be a positive number, not '" + value + "'");
     }
 
     /** {@code target/flightcheck} in a Maven project, {@code build/flightcheck} otherwise. */

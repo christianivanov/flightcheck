@@ -107,8 +107,7 @@ final class SnapshotCommand implements Callable<Integer> {
         return leaf == null || leaf.equals(frame) ? "" : "  (in " + leaf.displayName() + ")";
     }
 
-        private static void row(PrintWriter out, String key, String value) {
+    private static void row(PrintWriter out, String key, String value) {
         out.printf("  %-11s %s%n", key, value);
     }
-
 }

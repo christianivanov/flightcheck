@@ -40,23 +40,23 @@ public record DiffConfig(double alpha, int minRuns, Map<MetricId, Threshold> thr
      * Thresholds follow how stable each metric is on a shared CI runner.
      */
     public static DiffConfig defaults() {
-        var t = new EnumMap<MetricId, Threshold>(MetricId.class);
-        t.put(MetricId.ALLOC_BYTES, Threshold.of(0.10, 512, Reliability.HIGH));
-        t.put(MetricId.SOCKET_OPS, new Threshold(0.10, 0.1, 1.0, Reliability.HIGH));
-        t.put(MetricId.FILE_OPS, new Threshold(0.10, 0.1, 1.0, Reliability.HIGH));
-        t.put(MetricId.SOCKET_BYTES, Threshold.of(0.20, KIB, Reliability.HIGH));
-        t.put(MetricId.FILE_BYTES, Threshold.of(0.20, KIB, Reliability.HIGH));
+        var thresholds = new EnumMap<MetricId, Threshold>(MetricId.class);
+        thresholds.put(MetricId.ALLOC_BYTES, Threshold.of(0.10, 512, Reliability.HIGH));
+        thresholds.put(MetricId.SOCKET_OPS, new Threshold(0.10, 0.1, 1.0, Reliability.HIGH));
+        thresholds.put(MetricId.FILE_OPS, new Threshold(0.10, 0.1, 1.0, Reliability.HIGH));
+        thresholds.put(MetricId.SOCKET_BYTES, Threshold.of(0.20, KIB, Reliability.HIGH));
+        thresholds.put(MetricId.FILE_BYTES, Threshold.of(0.20, KIB, Reliability.HIGH));
         // Any new exception counts, as long as it happens at least once every 100 iterations.
-        t.put(MetricId.EXCEPTIONS, Threshold.of(0, 0.01, Reliability.HIGH));
-        t.put(MetricId.VT_PINNED_COUNT, Threshold.of(0, 0.01, Reliability.HIGH));
-        t.put(MetricId.VT_PINNED_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
-        t.put(MetricId.MONITOR_BLOCKED_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
-        t.put(MetricId.MONITOR_WAIT_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
-        t.put(MetricId.PARK_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
-        t.put(MetricId.GC_COUNT, Threshold.of(0.25, 0.0001, Reliability.MEDIUM));
-        t.put(MetricId.GC_PAUSE_NANOS, Threshold.of(0.25, 10 * MICROSECOND, Reliability.LOW));
-        t.put(MetricId.CPU_SAMPLES_SHARE, Threshold.of(0.25, 0.02, Reliability.LOW));
-        return new DiffConfig(0.05, 4, t);
+        thresholds.put(MetricId.EXCEPTIONS, Threshold.of(0, 0.01, Reliability.HIGH));
+        thresholds.put(MetricId.VT_PINNED_COUNT, Threshold.of(0, 0.01, Reliability.HIGH));
+        thresholds.put(MetricId.VT_PINNED_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
+        thresholds.put(MetricId.MONITOR_BLOCKED_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
+        thresholds.put(MetricId.MONITOR_WAIT_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
+        thresholds.put(MetricId.PARK_NANOS, Threshold.of(0.20, 10 * MICROSECOND, Reliability.MEDIUM));
+        thresholds.put(MetricId.GC_COUNT, Threshold.of(0.25, 0.0001, Reliability.MEDIUM));
+        thresholds.put(MetricId.GC_PAUSE_NANOS, Threshold.of(0.25, 10 * MICROSECOND, Reliability.LOW));
+        thresholds.put(MetricId.CPU_SAMPLES_SHARE, Threshold.of(0.25, 0.02, Reliability.LOW));
+        return new DiffConfig(0.05, 4, thresholds);
     }
 
     public Threshold threshold(MetricId metric) {

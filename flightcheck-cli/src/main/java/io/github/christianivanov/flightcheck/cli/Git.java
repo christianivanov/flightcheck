@@ -2,6 +2,7 @@ package io.github.christianivanov.flightcheck.cli;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,18 +93,28 @@ final class Git {
     private String run(String... arguments) throws IOException {
         var command = new ArrayList<>(List.of("git", "-C", root.toString()));
         command.addAll(List.of(arguments));
-        var process = new ProcessBuilder(command).start();
-        // git prints little on stderr, so reading stdout to the end first cannot block on it.
-        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        String err = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
+        // stderr goes to a file: with both streams as pipes, git could stall writing to the one
+        // nobody is reading yet.
+        Path errors = Files.createTempFile("flightcheck-git-", ".log");
         try {
-            if (process.waitFor() != 0) {
-                throw new GitException("git " + String.join(" ", arguments) + " failed: " + err.strip());
+            var process = new ProcessBuilder(command).redirectError(errors.toFile()).start();
+            String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (waitFor(process) != 0) {
+                String message = Files.readString(errors, StandardCharsets.UTF_8).strip();
+                throw new GitException("git " + String.join(" ", arguments) + " failed: " + message);
             }
+            return out;
+        } finally {
+            Files.deleteIfExists(errors);
+        }
+    }
+
+    private static int waitFor(Process process) throws IOException {
+        try {
+            return process.waitFor();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while running git", e);
         }
-        return out;
     }
 }

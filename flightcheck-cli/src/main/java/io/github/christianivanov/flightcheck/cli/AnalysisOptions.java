@@ -13,6 +13,7 @@ import picocli.CommandLine.ParameterException;
 /** Options that {@code compare} and {@code run} share: how to read the recordings, compare them, and when to fail. */
 final class AnalysisOptions {
 
+    /** Lower case on purpose: picocli shows these names in {@code --help} as users type them. */
     enum FailOn {
         none, info, warning, critical;
 

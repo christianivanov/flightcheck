@@ -12,6 +12,7 @@ import com.github.javaparser.ast.body.Parameter;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import io.github.christianivanov.flightcheck.core.FrameKey;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -69,7 +70,10 @@ final class MethodIndex {
         var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
         var methods = new ArrayList<Method>();
         for (Path file : files) {
-            var result = parser.parse(Files.readString(file));
+            // Not Files.readString, which throws on a file that is not UTF-8: bytes it cannot
+            // decode become U+FFFD here, and the line numbers, all that is needed, stay right.
+            String source = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            var result = parser.parse(source);
             result.getResult().ifPresent(unit -> collect(unit, file, methods));
         }
         return new MethodIndex(methods);

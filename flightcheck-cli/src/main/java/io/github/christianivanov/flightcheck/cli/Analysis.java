@@ -32,6 +32,7 @@ import java.util.stream.Stream;
  */
 final class Analysis {
 
+    /** Lower case on purpose: picocli shows these names in {@code --help} as users type them. */
     enum OutputFormat { markdown, json }
 
     static final String MARKDOWN_FILE = "flightcheck-report.md";
