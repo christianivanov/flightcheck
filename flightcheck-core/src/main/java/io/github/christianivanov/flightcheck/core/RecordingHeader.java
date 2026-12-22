@@ -72,7 +72,7 @@ final class RecordingHeader {
     private final Map<Long, Boolean> enabledByEventTypeId = new HashMap<>();
     private final Map<Long, Instant> firstAllocationSampleByThread = new HashMap<>();
     private final List<TestExecution> testExecutions = new ArrayList<>();
-    private final Map<String, Instant> earliestEndByMetricEventType = new HashMap<>();
+    private final Map<String, Instant> latestEndByMetricEventType = new HashMap<>();
 
     private RecordingHeader() {}
 
@@ -110,7 +110,7 @@ final class RecordingHeader {
             }
             default -> {
                 if (SnapshotReader.METRIC_EVENTS.contains(type)) {
-                    earliestEndByMetricEventType.merge(type, event.getEndTime(), RecordingHeader::earliest);
+                    latestEndByMetricEventType.merge(type, event.getEndTime(), RecordingHeader::latest);
                 }
             }
         }
@@ -171,15 +171,17 @@ final class RecordingHeader {
     }
 
     /**
-     * Metric event types with an event that claims to have ended before the recording started,
-     * though the recording holds it: a time that cannot be right. Allocation samples are never
+     * Metric event types whose every event claims to have ended before the recording started,
+     * though the recording holds them: times that cannot be right. A few such events among others
+     * are normal, since the first ones can slip in just before the start is written down; they
+     * belong to no test, and the rest of their type can be trusted. Allocation samples are never
      * untimed: one stamped before the start describes allocation from before it, and is dropped
      * (see {@link CarryOverSamples}).
      */
     Set<String> untimedEventTypes() {
         var untimed = new TreeSet<String>();
-        earliestEndByMetricEventType.forEach((type, earliestEnd) -> {
-            if (earliestEnd.isBefore(recordingStart())) {
+        latestEndByMetricEventType.forEach((type, latestEnd) -> {
+            if (latestEnd.isBefore(recordingStart())) {
                 untimed.add(type);
             }
         });

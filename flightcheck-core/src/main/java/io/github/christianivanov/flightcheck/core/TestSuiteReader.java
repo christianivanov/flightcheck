@@ -28,7 +28,7 @@ import jdk.jfr.consumer.RecordingFile;
  * test's own thread, not the sampled estimate: the JVM samples about once per TLAB, far too
  * coarse for a single execution of a test. The per-method breakdown still comes from samples.
  *
- * <p><b>Untimed events.</b> Some JDKs stamp an event type with an impossible time (JDK 25 and 26
+ * <p><b>Untimed events.</b> Some JDKs stamp every event of a type with an impossible time (JDK 25 and 26
  * every {@code jdk.JavaExceptionThrow}), so its events cannot be placed in a test. Their metrics
  * are {@link Unmeasured#NOT_PER_TEST} in each test's snapshot and compared instead in one more
  * snapshot, {@value #ALL_TESTS}, which totals them across the whole run, method by method.
