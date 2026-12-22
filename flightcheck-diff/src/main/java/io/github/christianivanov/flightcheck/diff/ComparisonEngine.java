@@ -30,6 +30,8 @@ import java.util.stream.Stream;
  * <ol>
  *   <li>The change of the median must be <em>material</em> (see {@link Threshold}). Changes too
  *       small to matter are dropped before any test is run.</li>
+ *   <li>Work that only moved between methods is dropped too: extracting a method takes
+ *       allocations from one frame to another, and nothing got slower.</li>
  *   <li>Each material change gets a two-sided Mann–Whitney U test over the per-run values.</li>
  *   <li>The p-values of a scenario's material changes are adjusted together with
  *       Benjamini–Hochberg, and a change is a finding when its q-value is below α.</li>
@@ -133,7 +135,10 @@ public final class ComparisonEngine {
             double headMedian,
             double p) {}
 
-    /** Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value. */
+    /**
+     * Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value,
+     * except for work that only moved between frames.
+     */
     private List<Candidate> materialChanges(
             List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
         var candidates = new ArrayList<Candidate>();
@@ -147,14 +152,33 @@ public final class ComparisonEngine {
                 testIfMaterial(metric, null, baseValues, headValues).ifPresent(candidates::add);
             }
             if (metric.hasFrames()) {
-                for (FrameKey frame : framesSeen(metric, base, head)) {
-                    double[] baseValues = values(base, run -> run.frame(metric, frame));
-                    double[] headValues = values(head, run -> run.frame(metric, frame));
-                    testIfMaterial(metric, frame, baseValues, headValues).ifPresent(candidates::add);
+                var frameChanges = materialFrameChanges(metric, base, head);
+                if (!onlyMovedBetweenFrames(metric, frameChanges)) {
+                    candidates.addAll(frameChanges);
                 }
             }
         }
         return candidates;
+    }
+
+    private List<Candidate> materialFrameChanges(
+            MetricId metric, List<MetricSnapshot> base, List<MetricSnapshot> head) {
+        var changes = new ArrayList<Candidate>();
+        for (FrameKey frame : framesSeen(metric, base, head)) {
+            double[] baseValues = values(base, run -> run.frame(metric, frame));
+            double[] headValues = values(head, run -> run.frame(metric, frame));
+            testIfMaterial(metric, frame, baseValues, headValues).ifPresent(changes::add);
+        }
+        return changes;
+    }
+
+    /** Whether the frames that changed add up to the same as before: what some lost, others gained. */
+    private boolean onlyMovedBetweenFrames(MetricId metric, List<Candidate> frameChanges) {
+        double baseTotal =
+                frameChanges.stream().mapToDouble(Candidate::baseMedian).sum();
+        double headTotal =
+                frameChanges.stream().mapToDouble(Candidate::headMedian).sum();
+        return !config.threshold(metric).isMaterial(baseTotal, headTotal);
     }
 
     private Optional<Candidate> testIfMaterial(MetricId metric, FrameKey frame, double[] base, double[] head) {

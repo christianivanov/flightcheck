@@ -69,7 +69,8 @@ between two identical runs, and that a code change moves for real:
    first stack frame that belongs to **your** code: `OrderMapper.toDto`, not `Arrays.copyOf`.
 3. **Compare.** A change must first be *material*: above the metric's relative threshold and
    absolute floor, so "+300 % of 2 bytes" never pages anyone (counts also have an absolute
-   trigger: one more query per request always matters). Material changes then get an exact
+   trigger: one more query per request always matters). Work that only moved from one method to
+   another, as when extracting a method, is not a change. Material changes then get an exact
    Mann–Whitney U test, ties included, and Benjamini–Hochberg correction. Testing only material
    changes is deliberate: with 5 runs per side the smallest possible p-value is 2/252, so
    correcting over every frame in a large application would make any finding impossible. For the

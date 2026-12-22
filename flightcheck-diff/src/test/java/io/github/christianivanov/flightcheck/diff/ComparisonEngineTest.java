@@ -137,6 +137,24 @@ class ComparisonEngineTest {
     }
 
     @Test
+    void workMovedToAnotherMethodIsNotAFinding() {
+        var base = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, CONTROLLER, 400_000 + 100 * i));
+        var head = runs(5, i -> new Run().frame(MetricId.ALLOC_BYTES, MAPPER, 401_000 + 100 * i));
+
+        assertThat(compare(base, head).findings()).isEmpty();
+    }
+
+    @Test
+    void workThatGrowsAsItMovesIsStillARegression() {
+        var base = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 2));
+        var head = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, MAPPER, 21));
+
+        assertThat(compare(base, head).regressions())
+                .singleElement()
+                .satisfies(f -> assertThat(f.frame()).contains(MAPPER));
+    }
+
+    @Test
     void aLargeButInconsistentDifferenceIsNotSignificant() {
         var base = runs(
                 5,
