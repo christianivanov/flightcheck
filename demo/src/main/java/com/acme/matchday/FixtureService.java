@@ -15,6 +15,6 @@ public class FixtureService {
 
     @Transactional(readOnly = true)
     public List<FixtureSummary> upcoming(String league) {
-        return fixtures.findUpcoming(league).stream().map(FixtureSummary::of).toList();
+        return fixtures.findByLeagueOrderByKickOff(league).stream().map(FixtureSummary::of).toList();
     }
 }
