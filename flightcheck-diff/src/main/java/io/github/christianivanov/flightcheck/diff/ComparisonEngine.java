@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -30,11 +31,11 @@ import java.util.stream.Stream;
  * <ol>
  *   <li>The change of the median must be <em>material</em> (see {@link Threshold}). Changes too
  *       small to matter are dropped before any test is run.</li>
- *   <li>Work that only moved between methods is dropped too: extracting a method takes
- *       allocations from one frame to another, and nothing got slower.</li>
  *   <li>Each material change gets a two-sided Mann–Whitney U test over the per-run values.</li>
  *   <li>The p-values of a scenario's material changes are adjusted together with
  *       Benjamini–Hochberg, and a change is a finding when its q-value is below α.</li>
+ *   <li>Work that only moved between methods is no finding: extracting a method takes
+ *       allocations from one frame to another, and nothing got slower.</li>
  * </ol>
  *
  * <p>Testing only material changes keeps the family small. That matters: with five runs per side
@@ -135,10 +136,7 @@ public final class ComparisonEngine {
             double headMedian,
             double p) {}
 
-    /**
-     * Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value,
-     * except for work that only moved between frames.
-     */
+    /** Every whole-scenario and per-frame change that passes its {@link Threshold}, with its p-value. */
     private List<Candidate> materialChanges(
             List<MetricSnapshot> base, List<MetricSnapshot> head, Set<MetricId> unmeasured) {
         var candidates = new ArrayList<Candidate>();
@@ -152,33 +150,14 @@ public final class ComparisonEngine {
                 testIfMaterial(metric, null, baseValues, headValues).ifPresent(candidates::add);
             }
             if (metric.hasFrames()) {
-                var frameChanges = materialFrameChanges(metric, base, head);
-                if (!onlyMovedBetweenFrames(metric, frameChanges)) {
-                    candidates.addAll(frameChanges);
+                for (FrameKey frame : framesSeen(metric, base, head)) {
+                    double[] baseValues = values(base, run -> run.frame(metric, frame));
+                    double[] headValues = values(head, run -> run.frame(metric, frame));
+                    testIfMaterial(metric, frame, baseValues, headValues).ifPresent(candidates::add);
                 }
             }
         }
         return candidates;
-    }
-
-    private List<Candidate> materialFrameChanges(
-            MetricId metric, List<MetricSnapshot> base, List<MetricSnapshot> head) {
-        var changes = new ArrayList<Candidate>();
-        for (FrameKey frame : framesSeen(metric, base, head)) {
-            double[] baseValues = values(base, run -> run.frame(metric, frame));
-            double[] headValues = values(head, run -> run.frame(metric, frame));
-            testIfMaterial(metric, frame, baseValues, headValues).ifPresent(changes::add);
-        }
-        return changes;
-    }
-
-    /** Whether the frames that changed add up to the same as before: what some lost, others gained. */
-    private boolean onlyMovedBetweenFrames(MetricId metric, List<Candidate> frameChanges) {
-        double baseTotal =
-                frameChanges.stream().mapToDouble(Candidate::baseMedian).sum();
-        double headTotal =
-                frameChanges.stream().mapToDouble(Candidate::headMedian).sum();
-        return !config.threshold(metric).isMaterial(baseTotal, headTotal);
     }
 
     private Optional<Candidate> testIfMaterial(MetricId metric, FrameKey frame, double[] base, double[] head) {
@@ -193,7 +172,7 @@ public final class ComparisonEngine {
 
     // ---------------------------------------------------------------- findings
 
-    /** The candidates whose Benjamini–Hochberg q-value is below α, worst first. */
+    /** The candidates whose Benjamini–Hochberg q-value is below α and that are not just moved work, worst first. */
     private List<Finding> significantFindings(
             String scenario, List<Candidate> candidates, List<MetricSnapshot> base, List<MetricSnapshot> head) {
         double[] pValues = candidates.stream().mapToDouble(Candidate::p).toArray();
@@ -205,8 +184,32 @@ public final class ComparisonEngine {
                 findings.add(toFinding(scenario, candidates.get(i), qValues[i], base, head));
             }
         }
+        findings.removeAll(movedBetweenFrames(findings));
         findings.sort(FINDING_ORDER);
         return findings;
+    }
+
+    /**
+     * The per-frame findings of each metric whose frames add up to the same as before: what some
+     * lost, others gained. Only significant changes are added up, because the noise of an
+     * unrelated frame can be as large as the work that moved.
+     */
+    private List<Finding> movedBetweenFrames(List<Finding> findings) {
+        var findingsByMetric = findings.stream()
+                .filter(finding -> finding.frame().isPresent())
+                .collect(Collectors.groupingBy(Finding::metric));
+
+        var moved = new ArrayList<Finding>();
+        findingsByMetric.forEach((metric, frameFindings) -> {
+            double baseTotal =
+                    frameFindings.stream().mapToDouble(Finding::baseMedian).sum();
+            double headTotal =
+                    frameFindings.stream().mapToDouble(Finding::headMedian).sum();
+            if (!config.threshold(metric).isMaterial(baseTotal, headTotal)) {
+                moved.addAll(frameFindings);
+            }
+        });
+        return moved;
     }
 
     private Finding toFinding(

@@ -145,6 +145,25 @@ class ComparisonEngineTest {
     }
 
     @Test
+    void aNoisyMethodDoesNotHideThatWorkOnlyMoved() {
+        // Sampled allocation, in KiB, of a real test on JDK 21 whose pull request extracted a method.
+        double[] noisyBase = {783, 505, 788, 781, 511, 369};
+        double[] noisyHead = {801, 907, 764, 511, 506, 1007};
+        var base = runs(
+                6,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, CONTROLLER, 511 * 1024 + i)
+                        .frame(MetricId.ALLOC_BYTES, REPOSITORY, noisyBase[i] * 1024));
+        var head = runs(
+                6,
+                i -> new Run()
+                        .frame(MetricId.ALLOC_BYTES, MAPPER, 511 * 1024 + i)
+                        .frame(MetricId.ALLOC_BYTES, REPOSITORY, noisyHead[i] * 1024));
+
+        assertThat(compare(base, head).findings()).isEmpty();
+    }
+
+    @Test
     void workThatGrowsAsItMovesIsStillARegression() {
         var base = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, REPOSITORY, 2));
         var head = runs(5, i -> new Run().frame(MetricId.SOCKET_OPS, MAPPER, 21));
