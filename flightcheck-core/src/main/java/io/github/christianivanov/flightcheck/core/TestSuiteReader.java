@@ -28,6 +28,8 @@ import jdk.jfr.consumer.RecordingFile;
  * test's own thread, not the sampled estimate: the JVM samples about once per TLAB, far too
  * coarse for a single execution of a test. The per-method breakdown still comes from samples.
  *
+ * <p><b>Garbage collections</b> are not compared: see {@link Unmeasured#CAUSED_BY_EARLIER_TESTS}.
+ *
  * <p><b>Untimed events.</b> Some JDKs stamp every event of a type with an impossible time (JDK 25 and 26
  * every {@code jdk.JavaExceptionThrow}), so its events cannot be placed in a test. Their metrics
  * are {@link Unmeasured#NOT_PER_TEST} in each test's snapshot and compared instead in one more
@@ -37,6 +39,8 @@ final class TestSuiteReader {
 
     /** Name of the snapshot that holds what cannot be told apart per test. */
     static final String ALL_TESTS = "all tests";
+
+    private static final Set<MetricId> GARBAGE_COLLECTION = Set.of(MetricId.GC_COUNT, MetricId.GC_PAUSE_NANOS);
 
     private final AppPackages appPackages;
     private final Path file;
@@ -50,6 +54,7 @@ final class TestSuiteReader {
         this.header = header;
         this.untimedEventTypes = header.untimedEventTypes();
         this.notPerTest = metricsFrom(untimedEventTypes);
+        this.notPerTest.removeAll(GARBAGE_COLLECTION);
     }
 
     Map<String, MetricSnapshot> read() throws IOException {
@@ -97,7 +102,7 @@ final class TestSuiteReader {
                     executions.stream().mapToLong(TestExecution::allocatedBytes).sum());
         }
 
-        var unmeasured = SnapshotReader.notRecorded(header);
+        var unmeasured = unmeasuredInAnyTestSuite();
         notPerTest.forEach(metric -> unmeasured.putIfAbsent(metric, Unmeasured.NOT_PER_TEST));
         var meta = new RecordingMeta(
                 file,
@@ -113,7 +118,7 @@ final class TestSuiteReader {
     }
 
     private MetricSnapshot allTestsSnapshot(MetricAggregator aggregator, long untimedEvents) {
-        var unmeasured = SnapshotReader.notRecorded(header);
+        var unmeasured = unmeasuredInAnyTestSuite();
         for (MetricId metric : MetricId.values()) {
             if (!notPerTest.contains(metric)) {
                 unmeasured.putIfAbsent(metric, Unmeasured.COMPARED_PER_TEST);
@@ -131,6 +136,12 @@ final class TestSuiteReader {
                 unmeasured,
                 untimedEvents);
         return aggregator.snapshot(meta, 1);
+    }
+
+    private Map<MetricId, Unmeasured> unmeasuredInAnyTestSuite() {
+        var unmeasured = SnapshotReader.notRecorded(header);
+        GARBAGE_COLLECTION.forEach(metric -> unmeasured.putIfAbsent(metric, Unmeasured.CAUSED_BY_EARLIER_TESTS));
+        return unmeasured;
     }
 
     private Map<String, List<TestExecution>> executionsByTest() {

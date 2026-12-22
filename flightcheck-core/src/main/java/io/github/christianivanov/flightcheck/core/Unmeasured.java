@@ -17,7 +17,14 @@ public enum Unmeasured {
     NOT_PER_TEST(null),
 
     /** In the all-tests snapshot: the metric is compared test by test instead. */
-    COMPARED_PER_TEST(null);
+    COMPARED_PER_TEST(null),
+
+    /**
+     * In a recorded test suite: garbage collections. A collection happens in whichever test fills
+     * up the heap, mostly with what earlier tests allocated, so it says nothing about the test it
+     * lands in. What each test allocates is compared instead.
+     */
+    CAUSED_BY_EARLIER_TESTS(null);
 
     private final String warning;
 

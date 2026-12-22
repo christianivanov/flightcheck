@@ -75,6 +75,16 @@ class TestRecorderTest {
     }
 
     @Test
+    void doesNotChargeGarbageCollectionsToTheTestTheyLandIn() throws IOException {
+        var snapshots = runAndRead(Map.of("flightcheck.label", "base"));
+
+        assertThat(snapshots.values()).allSatisfy(test -> {
+            assertThat(test.measures(MetricId.GC_COUNT)).isFalse();
+            assertThat(test.measures(MetricId.GC_PAUSE_NANOS)).isFalse();
+        });
+    }
+
+    @Test
     void comparesExceptionsPerTestOrElseAcrossAllTests() throws IOException {
         var snapshots = runAndRead(Map.of("flightcheck.label", "base"));
         var thrower = snapshots.get(SUITE + "throwsFiveExceptions");

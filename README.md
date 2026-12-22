@@ -118,6 +118,8 @@ What makes that work on tests that run once rather than thousands of times:
   needs it first. Those reads are left out of the file metrics: in a three-test sample suite they
   were 1,284 of 1,310 file operations. The memory it takes does count, in the first test to use a
   class, so a PR that changes which test comes first can move that allocation from one to the other.
+- **Garbage collections are left out.** One lands in whichever test fills up the heap, mostly with
+  what earlier tests allocated. Scenarios do count them.
 - **Parallel tests** are told apart by thread.
 - **On JDK 25 and 26 exceptions cannot be placed in a test** (see [Measured, not
   assumed](#measured-not-assumed)). They are compared across the whole run instead, method by
