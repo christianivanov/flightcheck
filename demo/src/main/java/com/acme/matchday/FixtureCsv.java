@@ -12,11 +12,15 @@ public class FixtureCsv {
     public String export(List<FixtureSummary> fixtures) {
         var csv = new StringBuilder(HEADER);
         for (FixtureSummary fixture : fixtures) {
-            csv.append(fixture.homeTeam()).append(',');
-            csv.append(fixture.awayTeam()).append(',');
-            csv.append(fixture.kickOff()).append(',');
-            csv.append(fixture.prices()).append('\n');
+            appendLine(csv, fixture);
         }
         return csv.toString();
+    }
+
+    private static void appendLine(StringBuilder csv, FixtureSummary fixture) {
+        csv.append(fixture.homeTeam()).append(',');
+        csv.append(fixture.awayTeam()).append(',');
+        csv.append(fixture.kickOff()).append(',');
+        csv.append(fixture.prices()).append('\n');
     }
 }
