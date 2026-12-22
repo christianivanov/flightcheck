@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore: ['demo/**']   # not part of this build; the demo has its own workflow
 
 permissions:
   contents: read
