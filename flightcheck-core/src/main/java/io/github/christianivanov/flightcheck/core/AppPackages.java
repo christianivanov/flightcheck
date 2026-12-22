@@ -2,6 +2,7 @@ package io.github.christianivanov.flightcheck.core;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The packages that make up the application under test. The first stack frame in one of them is
@@ -10,11 +11,19 @@ import java.util.List;
  * <p>With no packages configured, any class outside the JDK counts as application code. That
  * includes libraries and frameworks, so configuring the packages gives far sharper reports.
  *
+ * <p>Classes generated at run time never count, although frameworks put them in the application's
+ * own packages: nobody can fix {@code $Proxy147.findUpcoming}, and the number changes from one run
+ * to the next. The event goes to the application code that called the proxy.
+ *
  * @param prefixes package names such as {@code com.acme}; sub-packages are included
  */
 public record AppPackages(List<String> prefixes) {
 
     private static final List<String> JDK_PREFIXES = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.");
+
+    /** Names given by JDK proxies, Spring's CGLIB, Hibernate, Byte Buddy and Mockito. */
+    private static final Pattern GENERATED_CLASS =
+            Pattern.compile("(^|\\.)\\$Proxy\\d+$|\\$\\$\\w*CGLIB\\$\\$|\\$(HibernateProxy|ByteBuddy|MockitoMock)\\$");
 
     public AppPackages {
         prefixes = prefixes.stream()
@@ -40,9 +49,9 @@ public record AppPackages(List<String> prefixes) {
     }
 
     public boolean contains(String className) {
-        if (prefixes.isEmpty()) {
-            return JDK_PREFIXES.stream().noneMatch(className::startsWith);
-        }
-        return prefixes.stream().anyMatch(p -> className.startsWith(p + "."));
+        boolean inPackages = prefixes.isEmpty()
+                ? JDK_PREFIXES.stream().noneMatch(className::startsWith)
+                : prefixes.stream().anyMatch(p -> className.startsWith(p + "."));
+        return inPackages && !GENERATED_CLASS.matcher(className).find();
     }
 }
