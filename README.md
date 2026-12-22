@@ -257,28 +257,28 @@ try (var it = Flightcheck.iteration("upcoming-fixtures")) {
 
 ## What lands in your pull request
 
-Real output, for a pull request on the [demo application](demo) that "simplifies" a query and
-turns it into an N+1. Six of its twelve findings, all in one test:
+Real output, from [a pull request](https://github.com/christianivanov/flightcheck/pull/1) on the [demo application](demo) that "simplifies" a query
+and turns it into an N+1. Six of its eleven findings, all in one test:
 
-> ## ❌ flightcheck · 9 critical findings
+> ## ❌ flightcheck · 8 critical findings
 >
 > ### ❌ `FixtureServiceTest.listsUpcomingFixturesWithTheirOdds`
 >
-> | | Where | Metric per iteration | main → PR | Change | Severity | Attribution |
+> | | Where | Metric per iteration | main → PR #1 | Change | Severity | Attribution |
 > |---|---|---|---|---|---|---|
-> | **F2** | _whole scenario_ | Allocated | 16.4 MiB → 38.7 MiB | **+136 %** | 🔴 critical | — |
-> | **F4** | `FixtureService.upcoming` | Allocated | 8.0 MiB → 23.3 MiB | **+194 %** | 🔴 critical | changed here |
-> | **F5** | _whole scenario_ | Socket ops | 44 → 204 | **+364 %** | 🔴 critical | — |
-> | **F6** | `FixtureSummary.of` | Socket ops | 0 → 80 | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
-> | **F7** | _whole scenario_ | Socket bytes | 21.1 KiB → 38.1 KiB | **+81 %** | 🔴 critical | — |
-> | **F8** | `FixtureSummary.of` | Socket bytes | 0 B → 15.6 KiB | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
+> | **F2** | _whole scenario_ | Allocated | 15.2 MiB → 38.2 MiB | **+151 %** | 🔴 critical | — |
+> | **F3** | `FixtureService.upcoming` | Allocated | 7.5 MiB → 22.7 MiB | **+202 %** | 🔴 critical | changed here |
+> | **F4** | _whole scenario_ | Socket ops | 36 → 196 | **+444 %** | 🔴 critical | — |
+> | **F5** | `FixtureSummary.of` | Socket ops | 0 → 80 | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
+> | **F6** | _whole scenario_ | Socket bytes | 20.4 KiB → 37.5 KiB | **+84 %** | 🔴 critical | — |
+> | **F7** | `FixtureSummary.of` | Socket bytes | 0 B → 15.6 KiB | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
 >
-> <details><summary><b>F6</b> · Socket ops in <code>FixtureSummary.of</code></summary>
+> <details><summary><b>F5</b> · Socket ops in <code>FixtureSummary.of</code></summary>
 >
 > | Side | Median | Runs |
 > |---|---|---|
 > | main | 0 | 0, 0, 0, 0, 0, 0 |
-> | PR | 80 | 80, 80, 80, 80, 80, 80 |
+> | PR #1 | 80 | 80, 80, 80, 80, 80, 80 |
 >
 > Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0024.<br>
 > Unchanged, but called by changed code: `FixtureService.upcoming`.
@@ -296,14 +296,14 @@ turns it into an N+1. Six of its twelve findings, all in one test:
 ### See it work
 
 [`demo`](demo) is a small Spring Boot application with ordinary tests: no flightcheck annotation,
-only the test dependency. Four changes that all pass those tests:
+only the test dependency. Four open pull requests, all passing those tests:
 
-| Change | What it really does | flightcheck |
+| Pull request | What it really does | flightcheck |
 |---|---|---|
-| Simplify the upcoming fixtures query | Drops a `join fetch`: one query becomes 21 | ❌ Socket ops 44 → 204 |
-| Accept any valid number as a stake | Rejects bad input with an exception | ❌ Exceptions 0 → 1 when the text is not a number |
-| Build the CSV with plain strings | `+=` in a loop | ❌ Allocated 909 KiB → 6.5 MiB |
-| Extract the CSV line into its own method | A clean refactoring | ✅ No significant changes |
+| [Simplify the upcoming fixtures query](https://github.com/christianivanov/flightcheck/pull/1) | Drops a `join fetch`: one query becomes 21 | ❌ Socket ops 36 → 196 |
+| [Accept any valid number as a stake](https://github.com/christianivanov/flightcheck/pull/2) | Rejects bad input with an exception | ❌ Exceptions 0 → 1 when the text is not a number |
+| [Build the CSV with plain strings](https://github.com/christianivanov/flightcheck/pull/3) | `+=` in a loop | ❌ Allocated 6.5 MiB → 12.3 MiB |
+| [Extract the CSV line into its own method](https://github.com/christianivanov/flightcheck/pull/4) | A clean refactoring | ✅ No significant changes |
 
 ## Measured, not assumed
 
@@ -331,7 +331,7 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **Existing tests** · Zero-change recording of a whole test suite, compared test by test
 - [x] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
 - [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
-- [ ] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
+- [x] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
 
 **Later:** fewer runs for counts that never vary, Maven and Gradle plugins, JDBC-level query events.
 
