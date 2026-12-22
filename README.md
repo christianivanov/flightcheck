@@ -293,29 +293,29 @@ try (var it = Flightcheck.iteration("upcoming-fixtures")) {
 ## What lands in your pull request
 
 Real output, from [a pull request](https://github.com/christianivanov/flightcheck/pull/1) on the [demo application](demo) that "simplifies" a query
-and turns it into an N+1. Six of its eleven findings, all in one test:
+and turns it into an N+1. Six of its twelve findings, all in one test:
 
-> ## ❌ flightcheck · 8 critical findings
+> ## ❌ flightcheck · 9 critical findings
 >
 > ### ❌ `FixtureServiceTest.listsUpcomingFixturesWithTheirOdds`
 >
 > | | Where | Metric per iteration | main → PR #1 | Change | Severity | Attribution |
 > |---|---|---|---|---|---|---|
 > | **F2** | _whole scenario_ | Allocated | 15.2 MiB → 38.2 MiB | **+151 %** | 🔴 critical | — |
-> | **F3** | `FixtureService.upcoming` | Allocated | 7.5 MiB → 22.7 MiB | **+202 %** | 🔴 critical | changed here |
-> | **F4** | _whole scenario_ | Socket ops | 36 → 196 | **+444 %** | 🔴 critical | — |
-> | **F5** | `FixtureSummary.of` | Socket ops | 0 → 80 | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
-> | **F6** | _whole scenario_ | Socket bytes | 20.4 KiB → 37.5 KiB | **+84 %** | 🔴 critical | — |
-> | **F7** | `FixtureSummary.of` | Socket bytes | 0 B → 15.6 KiB | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
+> | **F4** | `FixtureService.upcoming` | Allocated | 7.0 MiB → 22.8 MiB | **+228 %** | 🔴 critical | changed here |
+> | **F5** | _whole scenario_ | Socket ops | 36 → 204 | **+467 %** | 🔴 critical | — |
+> | **F6** | `FixtureSummary.of` | Socket ops | 0 → 80 | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
+> | **F7** | _whole scenario_ | Socket bytes | 20.4 KiB → 38.1 KiB | **+87 %** | 🔴 critical | — |
+> | **F8** | `FixtureSummary.of` | Socket bytes | 0 B → 15.6 KiB | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
 >
-> <details><summary><b>F5</b> · Socket ops in <code>FixtureSummary.of</code></summary>
+> <details><summary><b>F6</b> · Socket ops in <code>FixtureSummary.of</code></summary>
 >
 > | Side | Median | Runs |
 > |---|---|---|
 > | main | 0 | 0, 0, 0, 0, 0, 0 |
 > | PR #1 | 80 | 80, 80, 80, 80, 80, 80 |
 >
-> Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0030.<br>
+> Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0028.<br>
 > Unchanged, but called by changed code: `FixtureService.upcoming`.
 >
 > ```diff
@@ -335,9 +335,9 @@ only the test dependency. Four open pull requests, all passing those tests:
 
 | Pull request | What it really does | flightcheck |
 |---|---|---|
-| [Simplify the upcoming fixtures query](https://github.com/christianivanov/flightcheck/pull/1) | Drops a `join fetch`: one query becomes 21 | ❌ Socket ops 36 → 196 |
+| [Simplify the upcoming fixtures query](https://github.com/christianivanov/flightcheck/pull/1) | Drops a `join fetch`: one query becomes 21 | ❌ Socket ops 36 → 204 |
 | [Accept any valid number as a stake](https://github.com/christianivanov/flightcheck/pull/2) | Rejects bad input with an exception | ❌ Exceptions 0 → 1 when the text is not a number |
-| [Build the CSV with plain strings](https://github.com/christianivanov/flightcheck/pull/3) | `+=` in a loop | ❌ Allocated 6.5 MiB → 12.3 MiB |
+| [Build the CSV with plain strings](https://github.com/christianivanov/flightcheck/pull/3) | `+=` in a loop | ❌ Allocated 6.6 MiB → 12.3 MiB |
 | [Extract the CSV line into its own method](https://github.com/christianivanov/flightcheck/pull/4) | A clean refactoring | ✅ No significant changes |
 
 ## Measured, not assumed
