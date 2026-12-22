@@ -1,0 +1,35 @@
+# Runs flightcheck on pull requests that change the demo application, as any project would.
+name: flightcheck demo
+
+on:
+  pull_request:
+    paths: ['demo/**']
+
+permissions:
+  contents: read
+  pull-requests: write    # to comment on the pull request
+
+concurrency:
+  group: flightcheck-demo-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  flightcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # both sides of the comparison need the history
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # A project outside this repository writes christianivanov/flightcheck@main here.
+      - uses: ./
+        with:
+          project-dir: demo
+          command: ../mvnw -B -ntp test
+          app-packages: com.acme
