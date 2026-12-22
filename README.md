@@ -27,9 +27,8 @@ pull request, compares both sides with real statistics, traces each regression t
 
 > [!NOTE]
 > **Early development.** Recording your existing tests, comparison, attribution, the report,
-> `flightcheck run` and the GitHub Action work today; the LLM explanation and a demo project are
-> next (see the [roadmap](#roadmap)). The PR comment further down shows the output this project is
-> building towards.
+> `flightcheck run`, the GitHub Action and the [demo](#see-it-work) work today; the LLM explanation
+> is next (see the [roadmap](#roadmap)).
 
 ## Why
 
@@ -114,7 +113,10 @@ What makes that work on tests that run once rather than thousands of times:
   every run, however busy the runner. Allocation per test comes from the JVM's exact per-thread
   counter, not from samples, which only arrive about once per TLAB.
 - **Work between tests is left out:** class set-up, a Spring context starting, JUnit itself.
-  The first test in a JVM still pays for loading classes; both sides pay the same.
+- **Class loading is not file I/O.** The JVM reads each class from its jar once, in whichever test
+  needs it first. Those reads are left out of the file metrics: in a three-test sample suite they
+  were 1,284 of 1,310 file operations. The memory it takes does count, in the first test to use a
+  class, so a PR that changes which test comes first can move that allocation from one to the other.
 - **Parallel tests** are told apart by thread.
 - **On JDK 25 and 26 exceptions cannot be placed in a test** (see [Measured, not
   assumed](#measured-not-assumed)). They are compared across the whole run instead, method by
@@ -254,24 +256,53 @@ try (var it = Flightcheck.iteration("upcoming-fixtures")) {
 
 ## What lands in your pull request
 
-*Design target, not yet real output:*
+Real output, for a pull request on the [demo application](demo) that "simplifies" a query and
+turns it into an N+1. Six of its twelve findings, all in one test:
 
-> ### ❌ flightcheck · 1 critical regression
+> ## ❌ flightcheck · 9 critical findings
 >
-> **`UpcomingFixturesScenario.listUpcomingFixtures`**
+> ### ❌ `FixtureServiceTest.listsUpcomingFixturesWithTheirOdds`
 >
-> | | Method | Metric | main → PR | Δ | Confidence | Attribution |
+> | | Where | Metric per iteration | main → PR | Change | Severity | Attribution |
 > |---|---|---|---|---|---|---|
-> | **F1** | `FixtureRepository.findUpcoming` | Socket ops / iteration | 2 → 21 | **+950 %** | high | changed in this PR |
+> | **F2** | _whole scenario_ | Allocated | 16.4 MiB → 38.7 MiB | **+136 %** | 🔴 critical | — |
+> | **F4** | `FixtureService.upcoming` | Allocated | 8.0 MiB → 23.3 MiB | **+194 %** | 🔴 critical | changed here |
+> | **F5** | _whole scenario_ | Socket ops | 44 → 204 | **+364 %** | 🔴 critical | — |
+> | **F6** | `FixtureSummary.of` | Socket ops | 0 → 80 | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
+> | **F7** | _whole scenario_ | Socket bytes | 21.1 KiB → 38.1 KiB | **+81 %** | 🔴 critical | — |
+> | **F8** | `FixtureSummary.of` | Socket bytes | 0 B → 15.6 KiB | **new** | 🔴 critical | called by changed `FixtureService.upcoming` |
 >
-> <details><summary><b>F1</b> · likely cause and suggested fix</summary>
+> <details><summary><b>F6</b> · Socket ops in <code>FixtureSummary.of</code></summary>
 >
-> Odds are now loaded lazily for each fixture inside the loop, which turns one query into one
-> query per fixture (N+1). Fetch them in the original query with a join fetch.
+> | Side | Median | Runs |
+> |---|---|---|
+> | main | 0 | 0, 0, 0, 0, 0, 0 |
+> | PR | 80 | 80, 80, 80, 80, 80, 80 |
+>
+> Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0024.<br>
+> Unchanged, but called by changed code: `FixtureService.upcoming`.
+>
+> ```diff
+>      @Transactional(readOnly = true)
+>      public List<FixtureSummary> upcoming(String league) {
+> -        return fixtures.findUpcoming(league).stream().map(FixtureSummary::of).toList();
+> +        return fixtures.findByLeagueOrderByKickOff(league).stream().map(FixtureSummary::of).toList();
+>      }
+> ```
 >
 > </details>
->
-> <sub>5 runs per side · Temurin 21 · numbers computed by flightcheck, explanation by an LLM</sub>
+
+### See it work
+
+[`demo`](demo) is a small Spring Boot application with ordinary tests: no flightcheck annotation,
+only the test dependency. Four changes that all pass those tests:
+
+| Change | What it really does | flightcheck |
+|---|---|---|
+| Simplify the upcoming fixtures query | Drops a `join fetch`: one query becomes 21 | ❌ Socket ops 44 → 204 |
+| Accept any valid number as a stake | Rejects bad input with an exception | ❌ Exceptions 0 → 1 when the text is not a number |
+| Build the CSV with plain strings | `+=` in a loop | ❌ Allocated 909 KiB → 6.5 MiB |
+| Extract the CSV line into its own method | A clean refactoring | ✅ No significant changes |
 
 ## Measured, not assumed
 
