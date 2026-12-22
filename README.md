@@ -280,7 +280,7 @@ and turns it into an N+1. Six of its eleven findings, all in one test:
 > | main | 0 | 0, 0, 0, 0, 0, 0 |
 > | PR #1 | 80 | 80, 80, 80, 80, 80, 80 |
 >
-> Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0024.<br>
+> Mann–Whitney p = 0.0022, Benjamini–Hochberg q = 0.0030.<br>
 > Unchanged, but called by changed code: `FixtureService.upcoming`.
 >
 > ```diff
