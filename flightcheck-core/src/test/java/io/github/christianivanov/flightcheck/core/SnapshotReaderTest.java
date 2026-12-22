@@ -94,6 +94,14 @@ class SnapshotReaderTest {
     }
 
     @Test
+    void leavesOutTheFileReadsOfClassLoading() throws Exception {
+        var snapshot = record(10, Workloads::loadClassFromDisk);
+
+        assertThat(snapshot.frames(MetricId.FILE_OPS)).doesNotContainKey(frame("loadClassFromDisk"));
+        assertThat(snapshot.frames(MetricId.FILE_BYTES)).doesNotContainKey(frame("loadClassFromDisk"));
+    }
+
+    @Test
     void countsSocketOperations() throws Exception {
         try (var server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
             var drain = Thread.ofPlatform().daemon().start(() -> drain(server));
@@ -105,6 +113,8 @@ class SnapshotReaderTest {
                         .isEqualTo(3.0);
                 assertThat(snapshot.frame(MetricId.SOCKET_BYTES, frame("sendOverSocket")))
                         .isEqualTo(3.0);
+                assertThat(snapshot.leaves().get(MetricId.SOCKET_OPS).get(frame("sendOverSocket")))
+                        .satisfies(leaf -> assertThat(leaf.packageName()).doesNotStartWith("jdk.internal.event"));
             }
             drain.join(1_000);
         }
@@ -220,6 +230,7 @@ class SnapshotReaderTest {
                 "allocateOutsideIterations", new FrameKey(owner, "allocateOutsideIterations", "(II)V"),
                 "throwAndCatch", new FrameKey(owner, "throwAndCatch", "(I)I"),
                 "writeFile", new FrameKey(owner, "writeFile", "(Ljava/nio/file/Path;I)V"),
+                "loadClassFromDisk", new FrameKey(owner, "loadClassFromDisk", "()V"),
                 "sendOverSocket", new FrameKey(owner, "sendOverSocket", "(Ljava/io/OutputStream;I)V"),
                 "contendedMonitor", new FrameKey(owner, "contendedMonitor", "(J)V"),
                 "contendedLock", new FrameKey(owner, "contendedLock", "(J)V"));

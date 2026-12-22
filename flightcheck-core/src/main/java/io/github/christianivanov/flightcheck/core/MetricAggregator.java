@@ -16,24 +16,32 @@ import jdk.jfr.consumer.RecordedFrame;
  * Adds up the metric events it is given, globally and per application frame, then divides the
  * totals into a {@link MetricSnapshot}. Which events belong here is the caller's decision: those
  * in a scenario's window ({@link SnapshotReader}) or in one test ({@link TestSuiteReader}).
+ *
+ * <p><b>Class loading.</b> File operations made to load a class are left out. The JVM reads each
+ * class from its jar once, in whichever test happens to need it first, so those reads say which
+ * tests ran before, not what the code does; and they outnumber the application's own by far.
  */
 final class MetricAggregator {
 
     /**
      * Where an event's stack points.
      *
-     * @param appFrame   first frame in application code, from the top; null if there is none
-     * @param leaf       the top frame, where the event actually happened; null without a stack
-     * @param appCallers other application frames further down the stack
+     * @param appFrame     first frame in application code, from the top; null if there is none
+     * @param leaf         the top frame outside JFR, where the event actually happened; null without a stack
+     * @param appCallers   other application frames further down the stack
+     * @param classLoading whether the event happened while loading a class
      */
-    private record StackSummary(FrameKey appFrame, FrameKey leaf, List<FrameKey> appCallers) {
+    private record StackSummary(FrameKey appFrame, FrameKey leaf, List<FrameKey> appCallers, boolean classLoading) {
 
-        static final StackSummary NONE = new StackSummary(null, null, List.of());
+        static final StackSummary NONE = new StackSummary(null, null, List.of(), false);
 
         boolean inApplication() {
             return appFrame != null;
         }
     }
+
+    /** On recent JDKs the top frame of an I/O event is the JFR event class that recorded it. */
+    private static final String JFR_EVENT_CLASSES = "jdk.internal.event.";
 
     private final AppPackages appPackages;
 
@@ -60,10 +68,10 @@ final class MetricAggregator {
             case "jdk.JavaMonitorEnter" -> add(event, MetricId.MONITOR_BLOCKED_NANOS, nanos(event));
             case "jdk.JavaMonitorWait" -> add(event, MetricId.MONITOR_WAIT_NANOS, nanos(event));
             case "jdk.ThreadPark" -> add(event, MetricId.PARK_NANOS, nanos(event));
-            case "jdk.SocketRead" -> addIo(event, MetricId.SOCKET_OPS, MetricId.SOCKET_BYTES, "bytesRead");
-            case "jdk.SocketWrite" -> addIo(event, MetricId.SOCKET_OPS, MetricId.SOCKET_BYTES, "bytesWritten");
-            case "jdk.FileRead" -> addIo(event, MetricId.FILE_OPS, MetricId.FILE_BYTES, "bytesRead");
-            case "jdk.FileWrite" -> addIo(event, MetricId.FILE_OPS, MetricId.FILE_BYTES, "bytesWritten");
+            case "jdk.SocketRead" -> addSocketIo(event, "bytesRead");
+            case "jdk.SocketWrite" -> addSocketIo(event, "bytesWritten");
+            case "jdk.FileRead" -> addFileIo(event, "bytesRead");
+            case "jdk.FileWrite" -> addFileIo(event, "bytesWritten");
             case "jdk.JavaExceptionThrow" -> add(event, MetricId.EXCEPTIONS, 1);
             case "jdk.GarbageCollection" -> {
                 addToTotal(MetricId.GC_COUNT, 1);
@@ -114,10 +122,19 @@ final class MetricAggregator {
 
     // ---------------------------------------------------------------- adding up
 
-    private void addIo(RecordedEvent event, MetricId operations, MetricId bytes, String bytesField) {
+    private void addSocketIo(RecordedEvent event, String bytesField) {
         var stack = summarize(event);
-        add(stack, operations, 1);
-        add(stack, bytes, Math.max(0, event.getLong(bytesField)));
+        add(stack, MetricId.SOCKET_OPS, 1);
+        add(stack, MetricId.SOCKET_BYTES, Math.max(0, event.getLong(bytesField)));
+    }
+
+    private void addFileIo(RecordedEvent event, String bytesField) {
+        var stack = summarize(event);
+        if (stack.classLoading()) {
+            return;
+        }
+        add(stack, MetricId.FILE_OPS, 1);
+        add(stack, MetricId.FILE_BYTES, Math.max(0, event.getLong(bytesField)));
     }
 
     private void add(RecordedEvent event, MetricId metric, double value) {
@@ -160,15 +177,17 @@ final class MetricAggregator {
         FrameKey leaf = null;
         FrameKey appFrame = null;
         var appCallers = new ArrayList<FrameKey>();
+        boolean classLoading = false;
         for (RecordedFrame frame : stack.getFrames()) {
             var method = frame.getMethod();
             if (method == null || method.getType() == null) {
                 continue;
             }
             var key = FrameKey.of(method);
-            if (leaf == null) {
+            if (leaf == null && !key.className().startsWith(JFR_EVENT_CLASSES)) {
                 leaf = key;
             }
+            classLoading |= isClassLoading(key);
             boolean application = !method.isHidden() && appPackages.contains(key.className());
             if (!application) {
                 continue;
@@ -179,7 +198,13 @@ final class MetricAggregator {
                 appCallers.add(key);
             }
         }
-        return new StackSummary(appFrame, leaf, appCallers);
+        return new StackSummary(appFrame, leaf, appCallers, classLoading);
+    }
+
+    /** The method the JVM calls to load a class, whatever the class loader. */
+    private static boolean isClassLoading(FrameKey frame) {
+        return frame.className().equals("java.lang.ClassLoader")
+                && frame.methodName().equals("loadClass");
     }
 
     /** The key with the largest value; ties go to the smallest key, so the result is stable. */
