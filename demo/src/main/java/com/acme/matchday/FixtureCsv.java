@@ -10,13 +10,11 @@ public class FixtureCsv {
     private static final String HEADER = "home,away,kick-off,odds\n";
 
     public String export(List<FixtureSummary> fixtures) {
-        var csv = new StringBuilder(HEADER);
+        String csv = HEADER;
         for (FixtureSummary fixture : fixtures) {
-            csv.append(fixture.homeTeam()).append(',');
-            csv.append(fixture.awayTeam()).append(',');
-            csv.append(fixture.kickOff()).append(',');
-            csv.append(fixture.prices()).append('\n');
+            csv += fixture.homeTeam() + "," + fixture.awayTeam() + ",";
+            csv += fixture.kickOff() + "," + fixture.prices() + "\n";
         }
-        return csv.toString();
+        return csv;
     }
 }
