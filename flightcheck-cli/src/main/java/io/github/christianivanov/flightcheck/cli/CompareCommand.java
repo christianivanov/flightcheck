@@ -101,6 +101,7 @@ final class CompareCommand implements Callable<Integer> {
         if (!analysis.foundRecordings()) {
             throw usageError("No .jfr recordings under " + base + " or " + head);
         }
+        analysis = analysis.explainedBy(options.explainer(), spec.commandLine().getErr());
 
         if (outputDir == null) {
             printReports(analysis);

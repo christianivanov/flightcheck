@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Renders a comparison as JSON for tools and for the LLM step. The layout is versioned by
+ * Renders a comparison as JSON for tools. The layout is versioned by
  * {@code schemaVersion}; fields are only ever added within a version.
  */
 public final class JsonReport {
@@ -23,8 +23,13 @@ public final class JsonReport {
 
     /**
      * @param attributions how findings relate to the pull request's changes, by finding id; may be empty
+     * @param explanations what an LLM made of the findings; the field is left out if none was asked
      */
-    public static String render(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
+    public static String render(
+            Comparison comparison,
+            Map<String, Attribution> attributions,
+            ReportContext context,
+            Optional<Explanations> explanations) {
         var root = new LinkedHashMap<String, Object>();
         root.put("schemaVersion", SCHEMA_VERSION);
         var tool = new LinkedHashMap<String, Object>();
@@ -47,7 +52,27 @@ public final class JsonReport {
                 comparison.scenarios().stream()
                         .map(s -> scenario(s, comparison, attributions))
                         .toList());
+        explanations.ifPresent(written -> root.put("explanations", explanations(written)));
         return Json.write(root);
+    }
+
+    private static Map<String, Object> explanations(Explanations written) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("model", written.model());
+        map.put("rejected", written.rejected());
+        map.put(
+                "accepted",
+                written.accepted().stream()
+                        .map(explanation -> {
+                            var item = new LinkedHashMap<String, Object>();
+                            item.put("findings", explanation.findingIds());
+                            item.put("cause", explanation.cause());
+                            item.put("suggestion", explanation.suggestion());
+                            item.put("code", explanation.codeReference().orElse(null));
+                            return item;
+                        })
+                        .toList());
+        return map;
     }
 
     private static Map<String, Object> scenario(

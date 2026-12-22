@@ -11,13 +11,13 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** Text shared by the report formats. */
-final class Format {
+/** Text shared by the report formats and the question put to the LLM. */
+public final class Format {
 
     private Format() {}
 
     /** {@code +950 %}, {@code −75 %}, or {@code new} when the base was zero. */
-    static String relativeChange(Finding finding) {
+    public static String relativeChange(Finding finding) {
         double relative = finding.relativeDelta();
         if (Double.isInfinite(relative)) {
             return "new";
@@ -29,7 +29,7 @@ final class Format {
         return (percent >= 0 ? "+" : "−") + digits + " %";
     }
 
-    static String value(Finding finding, double value) {
+    public static String value(Finding finding, double value) {
         return finding.metric().unit().format(value);
     }
 
@@ -37,7 +37,7 @@ final class Format {
         return values.stream().map(v -> value(finding, v)).collect(Collectors.joining(", "));
     }
 
-    static String where(Finding finding) {
+    public static String where(Finding finding) {
         return finding.frame().map(FrameKey::displayName).orElse("whole scenario");
     }
 
@@ -61,7 +61,7 @@ final class Format {
     }
 
     /** {@code changed here}, {@code via OrderController.list}, {@code not in this diff}. */
-    static String attribution(Attribution attribution) {
+    public static String attribution(Attribution attribution) {
         return switch (attribution.kind()) {
             case DIRECT -> "changed here";
             case CALLEE -> "called by changed `" + attribution.changedMethods().getFirst() + "`";

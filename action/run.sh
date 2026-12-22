@@ -31,6 +31,21 @@ fi
 if [[ -n "$INPUT_APP_PACKAGES" ]]; then
   args+=(--app-packages "$INPUT_APP_PACKAGES")
 fi
+if [[ -n "$INPUT_EXPLAIN" ]]; then
+  if [[ -n "$INPUT_EXPLAIN_API_KEY" ]]; then
+    args+=(--explain "$INPUT_EXPLAIN")
+    if [[ -n "$INPUT_EXPLAIN_MODEL" ]]; then
+      args+=(--explain-model "$INPUT_EXPLAIN_MODEL")
+    fi
+    case "$INPUT_EXPLAIN" in
+      anthropic) export ANTHROPIC_API_KEY="$INPUT_EXPLAIN_API_KEY" ;;
+      openai) export OPENAI_API_KEY="$INPUT_EXPLAIN_API_KEY" ;;
+    esac
+  else
+    # Pull requests from forks get no secrets: still worth a report.
+    echo "::warning::flightcheck has no explain-api-key, so the report has no explanations."
+  fi
+fi
 
 java -jar "$FLIGHTCHECK_JAR" "${args[@]}"
 exit_code=$?

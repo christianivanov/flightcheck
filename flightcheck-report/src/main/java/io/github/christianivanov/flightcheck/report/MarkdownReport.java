@@ -33,20 +33,31 @@ public final class MarkdownReport {
     private final Comparison comparison;
     private final Map<String, Attribution> attributions;
     private final ReportContext context;
+    private final Optional<Explanations> explanations;
     private final StringBuilder md = new StringBuilder();
 
-    private MarkdownReport(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
+    private MarkdownReport(
+            Comparison comparison,
+            Map<String, Attribution> attributions,
+            ReportContext context,
+            Optional<Explanations> explanations) {
         this.comparison = comparison;
         this.attributions = attributions;
         this.context = context;
+        this.explanations = explanations;
     }
 
     /**
      * @param attributions how findings relate to the pull request's changes, by finding id; empty
      *                     when no diff was given, which leaves the attribution column out
+     * @param explanations what an LLM made of the findings, if one was asked
      */
-    public static String render(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
-        return new MarkdownReport(comparison, attributions, context).render();
+    public static String render(
+            Comparison comparison,
+            Map<String, Attribution> attributions,
+            ReportContext context,
+            Optional<Explanations> explanations) {
+        return new MarkdownReport(comparison, attributions, context, explanations).render();
     }
 
     private String render() {
@@ -55,6 +66,7 @@ public final class MarkdownReport {
         line("## " + verdict.emoji() + " flightcheck · " + headline(verdict));
         line("");
         line(summary());
+        explanations.filter(e -> !e.accepted().isEmpty()).ifPresent(this::likelyCauses);
 
         var clean = new ArrayList<String>();
         for (var scenario : inReadingOrder(comparison.scenarios())) {
@@ -100,6 +112,30 @@ public final class MarkdownReport {
     private static void addCount(List<String> parts, long count, String singular, String plural) {
         if (count > 0) {
             parts.add("**" + count + "** " + (count == 1 ? singular : plural));
+        }
+    }
+
+    // ------------------------------------------------------------------ explanations
+
+    private void likelyCauses(Explanations written) {
+        line("");
+        line("### 💡 Likely causes");
+        line("_Written by `" + written.model() + "` from the findings and the diff, and possibly wrong. "
+                + "The verdict and every number below are computed without it._");
+        for (var explanation : written.accepted()) {
+            line("");
+            String code = explanation
+                    .codeReference()
+                    .map(reference -> " · `" + reference.replaceFirst("^hunk:", "") + "`")
+                    .orElse("");
+            line("**" + String.join(", ", explanation.findingIds()) + "**" + code + "<br>");
+            line(PlainText.of(explanation.cause()) + "<br>");
+            line("**Suggested fix:** " + PlainText.of(explanation.suggestion()));
+        }
+        if (written.rejected() > 0) {
+            line("");
+            line("<sub>" + Format.plural(written.rejected(), "explanation")
+                    + " left out for citing something that is not in the findings or the diff.</sub>");
         }
     }
 

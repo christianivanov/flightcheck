@@ -141,6 +141,15 @@ final class Fixtures {
         return Map.of("F2", repository, "F3", mapper);
     }
 
+    static Explanations explanations() {
+        var nPlusOne = new Explanation(
+                List.of("F1", "F2"),
+                "The odds are now queried inside the loop, one query per fixture (an N+1).",
+                "Load them all in one query, as `withOdds` did.",
+                Optional.of("hunk:FixtureRepository.java:33-39"));
+        return new Explanations("a-model", List.of(nPlusOne), 1);
+    }
+
     static Comparison clean() {
         return new Comparison(
                 List.of(

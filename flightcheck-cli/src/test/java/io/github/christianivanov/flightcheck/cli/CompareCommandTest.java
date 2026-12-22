@@ -153,6 +153,48 @@ class CompareCommandTest {
     }
 
     @Test
+    void anLlmThatFailsCostsTheReportItsExplanationsOnly() throws Exception {
+        record("base", RUNS, () -> Checkout.validateWithCheck("ABC"));
+        record("head", RUNS, () -> Checkout.validateWithExceptions("ABC"));
+
+        // Fails whether or not an Ollama is running here: nobody has a model with this name.
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--app-packages",
+                APP,
+                "--explain",
+                "ollama",
+                "--explain-model",
+                "flightcheck-no-such-model");
+
+        assertThat(result.exitCode()).as(result.out()).isEqualTo(ExitCode.REGRESSION);
+        assertThat(result.out()).contains("## ❌ flightcheck").doesNotContain("Likely causes");
+        assertThat(result.err()).contains("warning: the report has no explanations");
+    }
+
+    @Test
+    void anIncompleteLlmConfigurationIsAUsageError() throws Exception {
+        Files.createDirectories(tmp.resolve("base"));
+        Files.createDirectories(tmp.resolve("head"));
+
+        var result = SnapshotCommandTest.run(
+                "compare",
+                "--base",
+                tmp.resolve("base").toString(),
+                "--head",
+                tmp.resolve("head").toString(),
+                "--explain",
+                "ollama");
+
+        assertThat(result.exitCode()).isEqualTo(ExitCode.USAGE);
+        assertThat(result.err()).contains("--explain ollama needs --explain-model");
+    }
+
+    @Test
     void tooFewRunsExitsWithInsufficientData() throws Exception {
         record("base", 3, () -> Checkout.validateWithCheck("ABC"));
         record("head", 3, () -> Checkout.validateWithExceptions("ABC"));

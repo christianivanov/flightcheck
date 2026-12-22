@@ -27,8 +27,8 @@ pull request, compares both sides with real statistics, traces each regression t
 
 > [!NOTE]
 > **Early development.** Recording your existing tests, comparison, attribution, the report,
-> `flightcheck run`, the GitHub Action and the [demo](#see-it-work) work today; the LLM explanation
-> is next (see the [roadmap](#roadmap)).
+> `flightcheck run`, the GitHub Action, the [demo](#see-it-work) and the optional LLM explanation
+> work today. It is not on Maven Central yet (see the [roadmap](#roadmap)).
 
 ## Why
 
@@ -79,9 +79,9 @@ between two identical runs, and that a code change moves for real:
 4. **Attribute.** The git diff and the parsed Java sources say whether the regressing method was
    changed directly, is called more often by a changed caller, or has nothing to do with the PR.
 5. **Report.** One PR comment, edited in place on every push, plus JSON and an exit code.
-6. **Explain (optional).** An LLM reads the computed findings and the relevant code hunks, never
-   the raw recording, and suggests a cause and a fix. Every reference it makes is checked
-   against its input, and every number in the report comes from the deterministic engine.
+6. **Explain (optional).** An LLM reads the computed findings and the pull request's diff, never
+   the raw recording, and [suggests a cause and a fix](#likely-causes-from-an-llm). It cannot change
+   a number or the verdict.
 
 ## Your tests, unchanged
 
@@ -174,10 +174,43 @@ above `fail-on`.
 | `project-dir` | `.` | Where to run it, for a project in a subdirectory |
 | `fail-on` | `critical` | `none`, `info`, `warning` or `critical` |
 | `comment` | `true` | Post the PR comment |
+| `explain` | none | `anthropic` or `openai`: [likely causes, from an LLM](#likely-causes-from-an-llm) |
+| `explain-model` | see there | The model to ask |
+| `explain-api-key` | none | The provider's API key, from a secret |
 
 Pull requests from forks get a read-only token: there the report stays in the job summary. Until
 flightcheck is on Maven Central, the action builds it from source first, which also makes
 `flightcheck-junit` available to your build.
+
+## Likely causes, from an LLM
+
+Off by default. With `--explain`, an LLM gets the regressions and the pull request's diff, and the
+report starts with what probably caused them and how to fix it:
+
+```bash
+export ANTHROPIC_API_KEY=...
+java -jar flightcheck.jar run --base main --app-packages com.acme --explain anthropic
+```
+
+| `--explain` | Key | `--explain-model` |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-5-6` unless you choose another |
+| `openai` | `OPENAI_API_KEY` | required |
+| `ollama` | none: it runs on your machine, or at `OLLAMA_BASE_URL` | required |
+
+In the action, set `explain: anthropic` and `explain-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`.
+
+What keeps it honest:
+
+- **It explains, it does not measure.** The findings are computed before it is asked, in one
+  request, and only when there is a regression. If it fails, you get the same report without
+  explanations, and the same exit code.
+- **Its references are checked.** An explanation that cites a finding, a piece of the diff, a
+  method or a figure it was not given is left out, and the report says how many were.
+- **Its text is only text.** Whoever writes the pull request writes part of the prompt, so the
+  answer cannot mention people or add links, images or HTML to the comment.
+- **Your code leaves only if you ask.** `anthropic` and `openai` receive the diff;
+  with `ollama` nothing leaves your machine.
 
 ## Writing a scenario
 
@@ -332,8 +365,10 @@ CI builds and tests on Temurin 21 and 25.
 - [x] **M5** · Attribution to changed methods (git diff + JavaParser): direct, via a changed caller, or unrelated
 - [x] **Existing tests** · Zero-change recording of a whole test suite, compared test by test
 - [x] **M7** · `flightcheck run` and a GitHub Action with a single, self-updating PR comment
-- [ ] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama)
+- [x] **M6** · Optional LLM explanation (LangChain4j: OpenAI, Anthropic, Ollama), with every reference checked
 - [x] **M8** · Demo Spring Boot app with deliberately bad pull requests, and one clean one
+
+**Next:** Maven Central.
 
 **Later:** fewer runs for counts that never vary, Maven and Gradle plugins, JDBC-level query events.
 

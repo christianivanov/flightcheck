@@ -138,7 +138,8 @@ final class RunCommand implements Callable<Integer> {
             record(testCommand, projectDirs, results);
             requireRecordings(results);
 
-            var analysis = analyze(git, commits, headTree, results);
+            var analysis = analyze(git, commits, headTree, results)
+                    .explainedBy(options.explainer(), spec.commandLine().getErr());
             var written = analysis.write(results, EnumSet.allOf(OutputFormat.class));
             out.println(analysis.summary() + " Report: "
                     + written.stream().map(Path::toString).collect(Collectors.joining(", ")));

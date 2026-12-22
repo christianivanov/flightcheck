@@ -10,12 +10,16 @@ import io.github.christianivanov.flightcheck.diff.Comparison;
 import io.github.christianivanov.flightcheck.diff.ComparisonEngine;
 import io.github.christianivanov.flightcheck.diff.DiffConfig;
 import io.github.christianivanov.flightcheck.diff.RecordingSet;
+import io.github.christianivanov.flightcheck.explain.Explainer;
+import io.github.christianivanov.flightcheck.explain.ExplanationFailedException;
 import io.github.christianivanov.flightcheck.report.ExitCode;
+import io.github.christianivanov.flightcheck.report.Explanations;
 import io.github.christianivanov.flightcheck.report.JsonReport;
 import io.github.christianivanov.flightcheck.report.MarkdownReport;
 import io.github.christianivanov.flightcheck.report.ReportContext;
 import io.github.christianivanov.flightcheck.report.Verdict;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,11 +57,20 @@ final class Analysis {
     private final Comparison comparison;
     private final Map<String, Attribution> attributions;
     private final ReportContext context;
+    private final String diff;
+    private final Optional<Explanations> explanations;
 
-    private Analysis(Comparison comparison, Map<String, Attribution> attributions, ReportContext context) {
+    private Analysis(
+            Comparison comparison,
+            Map<String, Attribution> attributions,
+            ReportContext context,
+            String diff,
+            Optional<Explanations> explanations) {
         this.comparison = comparison;
         this.attributions = attributions;
         this.context = context;
+        this.diff = diff;
+        this.explanations = explanations;
     }
 
     static Analysis of(
@@ -75,8 +88,28 @@ final class Analysis {
         var comparison =
                 new ComparisonEngine(DiffConfig.defaults().withAlpha(options.alpha)).compare(baseRuns, headRuns);
         Map<String, Attribution> attributions = changes.isPresent() ? attribute(comparison, changes.get()) : Map.of();
+        String diff = changes.map(Changes::unifiedDiff).orElse("");
         var jvm = Jvm.mostCommon(allRuns(baseRuns, headRuns));
-        return new Analysis(comparison, attributions, new ReportContext(Main.version(), baseLabel, headLabel, jvm));
+        var context = new ReportContext(Main.version(), baseLabel, headLabel, jvm);
+        return new Analysis(comparison, attributions, context, diff, Optional.empty());
+    }
+
+    /**
+     * This analysis with the LLM's explanations, if one was asked for. An LLM that fails costs the
+     * report its explanations and nothing else, so it is only a warning.
+     */
+    Analysis explainedBy(Optional<Explainer> explainer, PrintWriter warnings) {
+        if (explainer.isEmpty()) {
+            return this;
+        }
+        try {
+            var written = explainer.get().explain(comparison, attributions, diff);
+            return new Analysis(comparison, attributions, context, diff, Optional.of(written));
+        } catch (ExplanationFailedException e) {
+            warnings.println("warning: the report has no explanations: " + e.getMessage());
+            warnings.flush();
+            return this;
+        }
     }
 
     private static Map<String, Attribution> attribute(Comparison comparison, Changes changes) throws IOException {
@@ -103,11 +136,11 @@ final class Analysis {
     }
 
     String markdown() {
-        return MarkdownReport.render(comparison, attributions, context);
+        return MarkdownReport.render(comparison, attributions, context, explanations);
     }
 
     String json() {
-        return JsonReport.render(comparison, attributions, context);
+        return JsonReport.render(comparison, attributions, context, explanations);
     }
 
     /** Writes the requested reports to {@code outputDir}, returning the files written. */

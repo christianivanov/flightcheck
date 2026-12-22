@@ -33,7 +33,8 @@ class FormatTest {
                                         List.of())),
                                 io.github.christianivanov.flightcheck.diff.DiffConfig.defaults()),
                         java.util.Map.of(),
-                        Fixtures.CONTEXT))
+                        Fixtures.CONTEXT,
+                        Optional.empty()))
                 .contains("\"relativeDelta\": null");
     }
 

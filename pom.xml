@@ -31,6 +31,7 @@
         <module>flightcheck-diff</module>
         <module>flightcheck-attrib</module>
         <module>flightcheck-report</module>
+        <module>flightcheck-explain</module>
         <module>flightcheck-cli</module>
     </modules>
 
@@ -44,6 +45,8 @@
         <assertj.version>3.27.7</assertj.version>
         <picocli.version>4.7.7</picocli.version>
         <javaparser.version>3.29.0</javaparser.version>
+        <langchain4j.version>1.25.0</langchain4j.version>
+        <slf4j.version>2.0.20</slf4j.version>
 
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
@@ -68,6 +71,26 @@
                 <groupId>com.github.javaparser</groupId>
                 <artifactId>javaparser-core</artifactId>
                 <version>${javaparser.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-anthropic</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-open-ai</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-ollama</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-nop</artifactId>
+                <version>${slf4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>info.picocli</groupId>

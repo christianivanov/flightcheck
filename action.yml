@@ -27,6 +27,15 @@ inputs:
   comment:
     description: Post the report on the pull request as one comment, edited in place on every push.
     default: 'true'
+  explain:
+    description: Ask an LLM for likely causes and fixes, anthropic or openai. Default, no LLM.
+    default: ''
+  explain-model:
+    description: Model to ask. Optional with anthropic, required with openai.
+    default: ''
+  explain-api-key:
+    description: The provider's API key, from a secret. Without one, the report has no explanations.
+    default: ''
   github-token:
     description: Token to comment with. Needs the pull-requests write permission.
     default: ${{ github.token }}
@@ -67,6 +76,9 @@ runs:
         INPUT_PROJECT_DIR: ${{ inputs.project-dir }}
         INPUT_BASE: ${{ inputs.base }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_EXPLAIN: ${{ inputs.explain }}
+        INPUT_EXPLAIN_MODEL: ${{ inputs.explain-model }}
+        INPUT_EXPLAIN_API_KEY: ${{ inputs.explain-api-key }}
       run: '"$GITHUB_ACTION_PATH/action/run.sh"'
 
     - name: Comment on the pull request

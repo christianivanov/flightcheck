@@ -16,7 +16,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.christianivanov.flightcheck</groupId>
-            <artifactId>flightcheck-report</artifactId>
+            <artifactId>flightcheck-explain</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -28,6 +28,12 @@
         <dependency>
             <groupId>info.picocli</groupId>
             <artifactId>picocli</artifactId>
+        </dependency>
+        <!-- LangChain4j logs through SLF4J: keep its log out of the command line's output. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-nop</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Tests record real test suites with the JUnit listener and compare them. -->
@@ -75,6 +81,8 @@
                                         <Implementation-Version>${project.version}</Implementation-Version>
                                     </manifestEntries>
                                 </transformer>
+                                <!-- LangChain4j finds its HTTP client through META-INF/services. -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                             <filters>
                                 <filter>
